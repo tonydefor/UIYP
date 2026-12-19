@@ -1,0 +1,362 @@
+import { useEffect, useMemo, useState } from 'react'
+import { AmortizationMatrix } from './components/AmortizationMatrix'
+import { Assumptions } from './components/Assumptions'
+import { DataSourcesPanel } from './components/DataSourcesPanel'
+import { BrokerReport } from './components/BrokerReport'
+import { InputForm } from './components/InputForm'
+import { ResultsPanel } from './components/ResultsPanel'
+import { ScenarioBar } from './components/ScenarioBar'
+import { ScenarioComparison } from './components/ScenarioComparison'
+import { WhatIfExplorer } from './components/WhatIfExplorer'
+import { defaultProduct } from './lib/underwriting/defaults'
+import { SAMPLE_PRESETS, DEFAULT_INPUT } from './lib/underwriting/presets'
+import { buildUnderwritingReport } from './lib/underwriting/report'
+import {
+  MAX_SAVED_SCENARIOS,
+  cloneUnderwritingInput,
+  compareScenarios,
+  createSavedScenario,
+  defaultScenarioName,
+  formatBrokerSummaryText,
+  loadSavedScenarios,
+  persistSavedScenarios,
+  serializeScenarioExport,
+} from './lib/underwriting/scenarios'
+import type { SavedScenario } from './lib/underwriting/scenarios'
+import type { ProductKind, TierUnlockLever, UnderwritingInput, WhatIfAdjustments } from './lib/underwriting/types'
+import { resolveCriteriaProvider } from './lib/underwriting/providers'
+import type { CriteriaOverrides } from './lib/underwriting/providers'
+import { applyWhatIf, EMPTY_WHAT_IF, tierUnlockLevers } from './lib/underwriting/whatIf'
+
+const PRODUCT_OPTIONS: { kind: ProductKind; label: string }[] = [
+  { kind: 'mortgage', label: 'Mortgage' },
+  { kind: 'heloc', label: 'HELOC' },
+  { kind: 'line_of_credit', label: 'Line of credit' },
+  { kind: 'unsecured_loan', label: 'Personal loan' },
+  { kind: 'student_loc', label: 'Student LOC' },
+  { kind: 'vehicle_loan', label: 'Vehicle loan' },
+]
+
+function downloadJson(filename: string, contents: string) {
+  const blob = new Blob([contents], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+export default function App() {
+  const [input, setInput] = useState<UnderwritingInput>(DEFAULT_INPUT)
+  const [activePreset, setActivePreset] = useState<string>(SAMPLE_PRESETS[0].id)
+  const [adjustments, setAdjustments] = useState<WhatIfAdjustments>(EMPTY_WHAT_IF)
+  const [savedScenarios, setSavedScenarios] = useState<SavedScenario[]>(() => loadSavedScenarios())
+  const [scenarioName, setScenarioName] = useState(() => defaultScenarioName(DEFAULT_INPUT, SAMPLE_PRESETS[0].name))
+  const [compareOpen, setCompareOpen] = useState(false)
+  const [includeLive, setIncludeLive] = useState(true)
+  const [brokerReportOpen, setBrokerReportOpen] = useState(false)
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const [generatedAt, setGeneratedAt] = useState(() => new Date().toISOString())
+  const [criteriaOverrides, setCriteriaOverrides] = useState<CriteriaOverrides>({})
+  const criteriaProvider = useMemo(() => resolveCriteriaProvider(criteriaOverrides), [criteriaOverrides])
+  const report = useMemo(() => buildUnderwritingReport(input, criteriaProvider), [criteriaProvider, input])
+  const whatIfInput = useMemo(() => applyWhatIf(input, adjustments), [input, adjustments])
+  const whatIfReport = useMemo(() => buildUnderwritingReport(whatIfInput, criteriaProvider), [criteriaProvider, whatIfInput])
+  const levers = useMemo(() => tierUnlockLevers(input, criteriaProvider), [criteriaProvider, input])
+  const presetName = SAMPLE_PRESETS.find((preset) => preset.id === activePreset)?.name ?? null
+
+  const comparisonScenarios = useMemo(() => {
+    const live = createSavedScenario(scenarioName || defaultScenarioName(input, presetName), input, {
+      id: 'live-scenario',
+      savedAt: generatedAt,
+    })
+    const selected = includeLive ? [...savedScenarios, live] : savedScenarios
+    return selected.slice(0, MAX_SAVED_SCENARIOS)
+  }, [generatedAt, includeLive, input, presetName, savedScenarios, scenarioName])
+  const comparison = useMemo(
+    () => compareScenarios(comparisonScenarios, criteriaProvider),
+    [comparisonScenarios, criteriaProvider],
+  )
+  const canCompare = savedScenarios.length >= 1
+
+  useEffect(() => {
+    persistSavedScenarios(savedScenarios)
+  }, [savedScenarios])
+
+  function resetWhatIf() {
+    setAdjustments(EMPTY_WHAT_IF)
+  }
+
+  function applyPreset(id: string) {
+    const preset = SAMPLE_PRESETS.find((item) => item.id === id)
+    if (!preset) {
+      return
+    }
+    setActivePreset(id)
+    setInput(preset.input)
+    setScenarioName(defaultScenarioName(preset.input, preset.name))
+    resetWhatIf()
+  }
+
+  function switchProduct(kind: ProductKind) {
+    setActivePreset('')
+    setInput((current) => {
+      const next = defaultProduct(kind, current)
+      setScenarioName(defaultScenarioName(next))
+      return next
+    })
+    resetWhatIf()
+  }
+
+  function applyLever(lever: TierUnlockLever) {
+    if (lever.amount <= 0) {
+      return
+    }
+    setAdjustments((current) => {
+      if (lever.kind === 'monthly_debt_paydown') {
+        return { ...current, monthlyDebtReduction: lever.amount }
+      }
+      if (lever.kind === 'extra_down_payment') {
+        return { ...current, extraDownPayment: lever.amount }
+      }
+      if (lever.kind === 'annual_income_increase') {
+        return { ...current, annualIncomeIncrease: lever.amount }
+      }
+      return { ...current, creditScoreIncrease: lever.amount }
+    })
+  }
+
+  function saveScenario() {
+    if (savedScenarios.length >= MAX_SAVED_SCENARIOS) {
+      return
+    }
+    const saved = createSavedScenario(scenarioName, input)
+    setSavedScenarios((current) => [...current, saved])
+    setScenarioName(defaultScenarioName(input, presetName))
+  }
+
+  function loadScenario(id: string) {
+    const saved = savedScenarios.find((scenario) => scenario.id === id)
+    if (!saved) {
+      return
+    }
+    setInput(cloneUnderwritingInput(saved.input))
+    setScenarioName(saved.name)
+    setActivePreset('')
+    resetWhatIf()
+  }
+
+  function deleteScenario(id: string) {
+    setSavedScenarios((current) => current.filter((scenario) => scenario.id !== id))
+  }
+
+  async function copySummary() {
+    const text = formatBrokerSummaryText(scenarioName, input, report, generatedAt)
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopyState('copied')
+    } catch {
+      setCopyState('failed')
+    }
+    window.setTimeout(() => setCopyState('idle'), 2000)
+  }
+
+  function openBrokerReport() {
+    setGeneratedAt(new Date().toISOString())
+    setBrokerReportOpen(true)
+  }
+
+  function printBrokerReport() {
+    setGeneratedAt(new Date().toISOString())
+    setBrokerReportOpen(true)
+    window.setTimeout(() => window.print(), 50)
+  }
+
+  function exportJson() {
+    downloadJson(
+      'underwriter-scenarios.json',
+      serializeScenarioExport(input, savedScenarios, new Date().toISOString()),
+    )
+  }
+
+  return (
+    <div className="min-h-screen">
+      <header className="no-print border-b border-line bg-card">
+        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-xs uppercase tracking-[0.18em] text-forest">Canadian pre-qualification</p>
+            <h1 className="font-serif text-3xl text-ink">Underwriter in Your Pocket</h1>
+            <p className="mt-1 max-w-2xl text-sm text-muted">
+              Mortgage, HELOC, line-of-credit, personal loan, student LOC, and vehicle loan ratios using illustrative Canadian A/B/C benchmarks.
+            </p>
+          </div>
+          <p className="text-xs text-muted">Live calculation · No credit pull</p>
+        </div>
+      </header>
+
+      <div className="app-disclaimer no-print border-b border-amber/20 bg-amber-soft">
+        <p className="mx-auto max-w-7xl px-4 py-3 text-sm text-amber">
+          All criteria are illustrative public Canadian benchmark guidelines, not guaranteed lender approvals, and not
+          legal, tax, or licensed mortgage-broker advice. No credit pull or live bank connection occurs. Live bank
+          integrations are planned for a future phase.
+        </p>
+      </div>
+
+      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6">
+        <section className="no-print rounded-xl border border-line bg-card p-4 shadow-sm">
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-2">
+              {PRODUCT_OPTIONS.map((option) => {
+                const selected = input.product.product === option.kind
+                return (
+                  <button
+                    key={option.kind}
+                    type="button"
+                    className={`rounded-full px-3 py-2 text-sm ${
+                      selected ? 'bg-forest text-white' : 'border border-line bg-white text-ink'
+                    }`}
+                    onClick={() => switchProduct(option.kind)}
+                  >
+                    {option.label}
+                    {option.kind === 'mortgage' && input.product.product === 'mortgage'
+                      ? ` · ${input.product.purpose === 'purchase' ? 'Purchase' : 'Refinance'}`
+                      : ''}
+                  </button>
+                )
+              })}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {SAMPLE_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  title={preset.summary}
+                  className={`rounded-md border px-3 py-2 text-left text-sm ${
+                    activePreset === preset.id ? 'border-forest bg-forest-soft' : 'border-line bg-white'
+                  }`}
+                  onClick={() => applyPreset(preset.id)}
+                >
+                  {preset.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <div className="no-print">
+          <DataSourcesPanel
+            input={input}
+            overrides={criteriaOverrides}
+            provider={criteriaProvider}
+            onOverridesChange={setCriteriaOverrides}
+            onApplyImport={(next) => {
+              setActivePreset('')
+              setInput(next)
+              setScenarioName(defaultScenarioName(next))
+              resetWhatIf()
+            }}
+          />
+        </div>
+
+        <ScenarioBar
+          name={scenarioName}
+          saved={savedScenarios}
+          compareOpen={compareOpen}
+          includeLive={includeLive}
+          canCompare={canCompare}
+          onNameChange={setScenarioName}
+          onSave={saveScenario}
+          onLoad={loadScenario}
+          onDelete={deleteScenario}
+          onToggleCompare={() => setCompareOpen((open) => !open)}
+          onToggleLive={setIncludeLive}
+          onOpenReport={openBrokerReport}
+        />
+
+        {compareOpen ? (
+          <div className="no-print">
+            <ScenarioComparison comparison={comparison} />
+          </div>
+        ) : null}
+
+        <BrokerReport
+          name={scenarioName || defaultScenarioName(input, presetName)}
+          report={report}
+          generatedAt={generatedAt}
+          visible={brokerReportOpen}
+          copyState={copyState}
+          onPrint={printBrokerReport}
+          onCopy={() => {
+            void copySummary()
+          }}
+          onExport={exportJson}
+          onClose={() => setBrokerReportOpen(false)}
+        />
+
+        <div className="no-print grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+          <InputForm
+            input={input}
+            onChange={(next) => {
+              setActivePreset('')
+              setInput(next)
+              setScenarioName((current) =>
+                current === defaultScenarioName(input, presetName) ? defaultScenarioName(next) : current,
+              )
+              resetWhatIf()
+            }}
+          />
+          <ResultsPanel
+            report={report}
+            aGdsMax={criteriaProvider.getTierPolicy(input.product.product, 'A').maxGdsPct ?? 39}
+            bGdsMax={criteriaProvider.getTierPolicy(input.product.product, 'B').maxGdsPct ?? 50}
+            aTdsMax={criteriaProvider.getTierPolicy(input.product.product, 'A').maxTdsPct}
+            bTdsMax={criteriaProvider.getTierPolicy(input.product.product, 'B').maxTdsPct}
+          />
+        </div>
+
+        {input.product.product === 'mortgage' ? (
+          <div className="no-print">
+            <AmortizationMatrix
+              key={
+                input.product.product === 'mortgage'
+                  ? `${input.product.purpose}-${input.product.contractAnnualRate}`
+                  : 'mortgage-matrix'
+              }
+              input={input}
+            />
+          </div>
+        ) : null}
+
+        <div className="no-print">
+          <WhatIfExplorer
+            before={report}
+            after={whatIfReport}
+            adjustments={adjustments}
+            levers={levers}
+            onChange={setAdjustments}
+            onApplyLever={applyLever}
+            onApplyToProfile={() => {
+              setInput(whatIfInput)
+              setActivePreset('')
+              resetWhatIf()
+            }}
+            onReset={resetWhatIf}
+          />
+        </div>
+
+        <div className="no-print">
+          <Assumptions />
+        </div>
+      </main>
+
+      <footer className="no-print border-t border-line bg-card">
+        <p className="mx-auto max-w-7xl px-4 py-4 text-xs leading-5 text-muted">
+          Underwriter in Your Pocket uses illustrative public Canadian benchmark guidelines only. Results are not
+          guaranteed lender approvals and are not legal, tax, or licensed mortgage-broker advice. No credit pull or live
+          bank connection occurs in this version.
+        </p>
+      </footer>
+    </div>
+  )
+}

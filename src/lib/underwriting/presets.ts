@@ -1,0 +1,365 @@
+import { defaultClosingCosts } from './closingCostDefaults'
+import { disabledCoSigner, salariedSelfEmployedProfile, verifiedNoaProfile } from './portfolioDefaults'
+import type { UnderwritingInput } from './types'
+
+export type SamplePreset = {
+  id: string
+  name: string
+  summary: string
+  input: UnderwritingInput
+}
+
+const NO_RENTALS = {
+  rentalProperties: [],
+  rentalIncomeMethod: 'add_back_50' as const,
+}
+
+export const SAMPLE_PRESETS: SamplePreset[] = [
+  {
+    id: 'toronto-ftb',
+    name: 'Toronto first-time buyer',
+    summary: 'Insured purchase, 10% down, dual salaried income',
+    input: {
+      borrower: {
+        primaryGrossAnnualIncome: 128_000,
+        coBorrowerGrossAnnualIncome: 92_000,
+        employmentStatus: 'salaried',
+        creditScore: 740,
+        monthlyOtherDebts: 400,
+        coSigner: disabledCoSigner(),
+      },
+      property: {
+        propertyValue: 850_000,
+        monthlyPropertyTax: 450,
+        monthlyHeating: 120,
+        monthlyCondoFees: 650,
+        monthlyOccupancyCost: 0,
+      },
+      product: {
+        product: 'mortgage',
+        purpose: 'purchase',
+        requestedAmount: 765_000,
+        downPayment: 85_000,
+        contractAnnualRate: 0.0489,
+        amortizationYears: 25,
+      },
+      selfEmployed: salariedSelfEmployedProfile(),
+      ...NO_RENTALS,
+      closingCosts: defaultClosingCosts(
+        {
+          product: 'mortgage',
+          purpose: 'purchase',
+          requestedAmount: 765_000,
+          downPayment: 85_000,
+          contractAnnualRate: 0.0489,
+          amortizationYears: 25,
+        },
+        { province: 'ON', isToronto: true, isFirstTimeBuyer: true },
+      ),
+    },
+  },
+  {
+    id: 'self-employed-heloc',
+    name: 'Self-employed HELOC',
+    summary: 'Existing mortgage plus a requested home-equity line',
+    input: {
+      borrower: {
+        primaryGrossAnnualIncome: 180_000,
+        coBorrowerGrossAnnualIncome: 0,
+        employmentStatus: 'self_employed',
+        creditScore: 710,
+        monthlyOtherDebts: 650,
+        coSigner: disabledCoSigner(),
+      },
+      property: {
+        propertyValue: 1_200_000,
+        monthlyPropertyTax: 620,
+        monthlyHeating: 180,
+        monthlyCondoFees: 0,
+        monthlyOccupancyCost: 0,
+      },
+      product: {
+        product: 'heloc',
+        requestedLimit: 150_000,
+        contractAnnualRate: 0.0645,
+        existingMortgageBalance: 620_000,
+        existingMortgageContractRate: 0.0499,
+        existingMortgageAmortizationYears: 25,
+      },
+      selfEmployed: verifiedNoaProfile(180_000),
+      ...NO_RENTALS,
+      closingCosts: defaultClosingCosts({
+        product: 'heloc',
+        requestedLimit: 150_000,
+        contractAnnualRate: 0.0645,
+        existingMortgageBalance: 620_000,
+        existingMortgageContractRate: 0.0499,
+        existingMortgageAmortizationYears: 25,
+      }),
+    },
+  },
+  {
+    id: 'alt-b-refi',
+    name: 'Alt-B debt consolidation refinance',
+    summary: 'Credit and ratios outside prime, 75% LTV refinance',
+    input: {
+      borrower: {
+        primaryGrossAnnualIncome: 140_000,
+        coBorrowerGrossAnnualIncome: 0,
+        employmentStatus: 'salaried',
+        creditScore: 610,
+        monthlyOtherDebts: 700,
+        coSigner: disabledCoSigner(),
+      },
+      property: {
+        propertyValue: 720_000,
+        monthlyPropertyTax: 380,
+        monthlyHeating: 140,
+        monthlyCondoFees: 0,
+        monthlyOccupancyCost: 0,
+      },
+      product: {
+        product: 'mortgage',
+        purpose: 'refinance',
+        requestedAmount: 540_000,
+        downPayment: 0,
+        contractAnnualRate: 0.0699,
+        amortizationYears: 25,
+      },
+      selfEmployed: salariedSelfEmployedProfile(),
+      ...NO_RENTALS,
+      closingCosts: defaultClosingCosts({
+        product: 'mortgage',
+        purpose: 'refinance',
+        requestedAmount: 540_000,
+        downPayment: 0,
+        contractAnnualRate: 0.0699,
+        amortizationYears: 25,
+      }),
+    },
+  },
+  {
+    id: 'unsecured-loc',
+    name: 'Unsecured line of credit',
+    summary: 'Revolving credit scored with the 3% payment rule',
+    input: {
+      borrower: {
+        primaryGrossAnnualIncome: 78_000,
+        coBorrowerGrossAnnualIncome: 0,
+        employmentStatus: 'salaried',
+        creditScore: 720,
+        monthlyOtherDebts: 350,
+        coSigner: disabledCoSigner(),
+      },
+      property: {
+        propertyValue: 0,
+        monthlyPropertyTax: 0,
+        monthlyHeating: 0,
+        monthlyCondoFees: 0,
+        monthlyOccupancyCost: 1_850,
+      },
+      product: {
+        product: 'line_of_credit',
+        security: 'unsecured',
+        requestedLimit: 25_000,
+        contractAnnualRate: 0.0999,
+        existingMortgageBalance: 0,
+        existingMortgageContractRate: 0,
+        existingMortgageAmortizationYears: 25,
+      },
+      selfEmployed: salariedSelfEmployedProfile(),
+      ...NO_RENTALS,
+      closingCosts: defaultClosingCosts({
+        product: 'line_of_credit',
+        security: 'unsecured',
+        requestedLimit: 25_000,
+        contractAnnualRate: 0.0999,
+        existingMortgageBalance: 0,
+        existingMortgageContractRate: 0,
+        existingMortgageAmortizationYears: 25,
+      }),
+    },
+  },
+  {
+    id: 'self-employed-rental',
+    name: 'Self-employed + rental',
+    summary: 'Ontario owner with declining NOA, stated B-tier income, and one rental',
+    input: {
+      borrower: {
+        primaryGrossAnnualIncome: 145_000,
+        coBorrowerGrossAnnualIncome: 0,
+        employmentStatus: 'self_employed',
+        creditScore: 712,
+        monthlyOtherDebts: 420,
+        coSigner: disabledCoSigner(),
+      },
+      property: {
+        propertyValue: 780_000,
+        monthlyPropertyTax: 410,
+        monthlyHeating: 145,
+        monthlyCondoFees: 0,
+        monthlyOccupancyCost: 0,
+      },
+      product: {
+        product: 'mortgage',
+        purpose: 'refinance',
+        requestedAmount: 480_000,
+        downPayment: 0,
+        contractAnnualRate: 0.0549,
+        amortizationYears: 25,
+      },
+      selfEmployed: {
+        noaYear1Net: 120_000,
+        noaYear2Net: 95_000,
+        addBacks: {
+          ccaDepreciation: 8_000,
+          businessUseOfHome: 4_000,
+          applySolePropGrossUp15Pct: false,
+        },
+        bTierStatedIncome: 145_000,
+      },
+      rentalProperties: [
+        {
+          id: 'rental-ontario-1',
+          label: 'Hamilton rental',
+          propertyValue: 520_000,
+          mortgageBalance: 310_000,
+          grossMonthlyRent: 2_400,
+          monthlyMortgagePayment: 1_650,
+          monthlyPropertyTax: 280,
+          monthlyHeating: 90,
+          monthlyCondoFees: 0,
+        },
+      ],
+      rentalIncomeMethod: 'add_back_50',
+      closingCosts: defaultClosingCosts({
+        product: 'mortgage',
+        purpose: 'refinance',
+        requestedAmount: 480_000,
+        downPayment: 0,
+        contractAnnualRate: 0.0549,
+        amortizationYears: 25,
+      }),
+    },
+  },
+  {
+    id: 'unsecured-loan',
+    name: 'Unsecured personal loan',
+    summary: 'Prime personal loan scored on installment TDS and tier caps',
+    input: {
+      borrower: {
+        primaryGrossAnnualIncome: 72_000,
+        coBorrowerGrossAnnualIncome: 0,
+        employmentStatus: 'salaried',
+        creditScore: 724,
+        monthlyOtherDebts: 280,
+        coSigner: disabledCoSigner(),
+      },
+      property: {
+        propertyValue: 0,
+        monthlyPropertyTax: 0,
+        monthlyHeating: 0,
+        monthlyCondoFees: 0,
+        monthlyOccupancyCost: 1_650,
+      },
+      product: {
+        product: 'unsecured_loan',
+        loanAmount: 25_000,
+        termMonths: 60,
+        contractRate: 0.0999,
+      },
+      selfEmployed: salariedSelfEmployedProfile(),
+      ...NO_RENTALS,
+      closingCosts: defaultClosingCosts({
+        product: 'unsecured_loan',
+        loanAmount: 25_000,
+        termMonths: 60,
+        contractRate: 0.0999,
+      }),
+    },
+  },
+  {
+    id: 'student-loc',
+    name: 'Student LOC (Medical)',
+    summary: 'Professional student line with a co-signer',
+    input: {
+      borrower: {
+        primaryGrossAnnualIncome: 12_000,
+        coBorrowerGrossAnnualIncome: 0,
+        employmentStatus: 'salaried',
+        creditScore: 690,
+        monthlyOtherDebts: 80,
+        coSigner: disabledCoSigner({
+          enabled: true,
+          annualIncome: 146_000,
+          creditScore: 762,
+        }),
+      },
+      property: {
+        propertyValue: 0,
+        monthlyPropertyTax: 0,
+        monthlyHeating: 0,
+        monthlyCondoFees: 0,
+        monthlyOccupancyCost: 1_200,
+      },
+      product: {
+        product: 'student_loc',
+        requestedLimit: 150_000,
+        programType: 'professional',
+        contractRate: 0.0695,
+      },
+      selfEmployed: salariedSelfEmployedProfile(),
+      ...NO_RENTALS,
+      closingCosts: defaultClosingCosts({
+        product: 'student_loc',
+        requestedLimit: 150_000,
+        programType: 'professional',
+        contractRate: 0.0695,
+      }),
+    },
+  },
+  {
+    id: 'vehicle-loan',
+    name: 'Used vehicle loan',
+    summary: 'Used auto financing scored on PTI, LTV, and vehicle age',
+    input: {
+      borrower: {
+        primaryGrossAnnualIncome: 68_000,
+        coBorrowerGrossAnnualIncome: 0,
+        employmentStatus: 'salaried',
+        creditScore: 705,
+        monthlyOtherDebts: 220,
+        coSigner: disabledCoSigner(),
+      },
+      property: {
+        propertyValue: 0,
+        monthlyPropertyTax: 0,
+        monthlyHeating: 0,
+        monthlyCondoFees: 0,
+        monthlyOccupancyCost: 1_550,
+      },
+      product: {
+        product: 'vehicle_loan',
+        vehiclePrice: 28_000,
+        downPaymentOrTradeIn: 3_000,
+        vehicleCondition: 'used',
+        vehicleAgeYears: 4,
+        termMonths: 60,
+        contractRate: 0.0749,
+      },
+      selfEmployed: salariedSelfEmployedProfile(),
+      ...NO_RENTALS,
+      closingCosts: defaultClosingCosts({
+        product: 'vehicle_loan',
+        vehiclePrice: 28_000,
+        downPaymentOrTradeIn: 3_000,
+        vehicleCondition: 'used',
+        vehicleAgeYears: 4,
+        termMonths: 60,
+        contractRate: 0.0749,
+      }),
+    },
+  },
+]
+
+export const DEFAULT_INPUT: UnderwritingInput = SAMPLE_PRESETS[0].input

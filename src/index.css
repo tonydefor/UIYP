@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "IBM Plex Serif", ui-serif, Georgia, serif;
+  --color-ink: #1b2430;
+  --color-muted: #5c6773;
+  --color-paper: #f4f0e6;
+  --color-card: #fffcf7;
+  --color-line: #ddd4c4;
+  --color-forest: #1f4d3a;
+  --color-forest-soft: #e5efe9;
+  --color-amber: #8a5a12;
+  --color-amber-soft: #f6ead3;
+  --color-rose: #8b3040;
+  --color-rose-soft: #f6e4e7;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+input,
+select,
+button {
+  font: inherit;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.broker-report-hidden {
+  display: none;
+}
+
+@media print {
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .no-print,
+  .app-disclaimer {
+    display: none !important;
+  }
+
+  .broker-report-header {
+    display: block !important;
+  }
+
+  .broker-report,
+  .broker-report-hidden {
+    display: block !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    color: #000 !important;
+    padding: 0 !important;
+  }
+
+  .broker-report * {
+    color: #000 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+}
