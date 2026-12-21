@@ -1,6 +1,8 @@
+import type { ApprovalCondition } from '../lib/underwriting/approvalConditions'
 import { BROKER_SUMMARY_DISCLAIMER, formatGeneratedAt, productLabel } from '../lib/underwriting/scenarios'
 import { formatCad, formatCadExact, formatPercent, formatRate } from '../lib/underwriting/format'
 import type { FitStatus, UnderwritingReport } from '../lib/underwriting/types'
+import { ApprovalConditionsCard } from './ApprovalConditionsCard'
 
 const FIT_LABEL: Record<FitStatus, string> = {
   strong_fit: 'Strong fit',
@@ -24,9 +26,14 @@ const CONSTRAINT_LABEL: Record<string, string> = {
 type BrokerReportProps = {
   name: string
   report: UnderwritingReport
+  conditions: readonly ApprovalCondition[]
+  checkedConditionIds: readonly string[]
   generatedAt: string
   visible: boolean
   copyState: 'idle' | 'copied' | 'failed'
+  onToggleCondition: (id: string) => void
+  onCheckAllConditions: () => void
+  onResetConditions: () => void
   onPrint: () => void
   onCopy: () => void
   onExport: () => void
@@ -45,9 +52,14 @@ function Row({ label, value }: { label: string; value: string }) {
 export function BrokerReport({
   name,
   report,
+  conditions,
+  checkedConditionIds,
   generatedAt,
   visible,
   copyState,
+  onToggleCondition,
+  onCheckAllConditions,
+  onResetConditions,
   onPrint,
   onCopy,
   onExport,
@@ -187,6 +199,17 @@ export function BrokerReport({
           })}
         </div>
       </section>
+
+      <div className="mt-5">
+        <ApprovalConditionsCard
+          conditions={conditions}
+          checkedIds={checkedConditionIds}
+          idPrefix="report"
+          onToggle={onToggleCondition}
+          onCheckAll={onCheckAllConditions}
+          onReset={onResetConditions}
+        />
+      </div>
 
       <p className="mt-5 border-t border-line pt-3 text-sm font-medium">{BROKER_SUMMARY_DISCLAIMER}</p>
     </section>

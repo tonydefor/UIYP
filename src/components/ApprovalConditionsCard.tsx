@@ -1,0 +1,95 @@
+import {
+  APPROVAL_CONDITIONS_DISCLAIMER,
+  CONDITION_CATEGORY_LABEL,
+  type ApprovalCondition,
+} from '../lib/underwriting/approvalConditions'
+
+type ApprovalConditionsCardProps = {
+  conditions: readonly ApprovalCondition[]
+  checkedIds: readonly string[]
+  idPrefix: string
+  onToggle: (id: string) => void
+  onCheckAll: () => void
+  onReset: () => void
+}
+
+export function ApprovalConditionsCard({
+  conditions,
+  checkedIds,
+  idPrefix,
+  onToggle,
+  onCheckAll,
+  onReset,
+}: ApprovalConditionsCardProps) {
+  const checked = new Set(checkedIds)
+  const checkedCount = conditions.filter((item) => checked.has(item.id)).length
+  const total = conditions.length
+  const progress = total === 0 ? 0 : Math.round((checkedCount / total) * 100)
+
+  return (
+    <section id={`${idPrefix}-conditions-of-approval`} className="rounded-xl border border-line bg-card p-4 shadow-sm">
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-serif text-lg">Conditions of Approval</h2>
+          <p className="shrink-0 whitespace-nowrap rounded-full bg-forest-soft px-3 py-1 text-sm font-medium text-forest">
+            {checkedCount} of {total} conditions checked
+          </p>
+        </div>
+        <p className="text-sm leading-5 text-muted">{APPROVAL_CONDITIONS_DISCLAIMER}</p>
+      </div>
+
+      <div
+        className="mt-3 h-2 overflow-hidden rounded-full bg-paper"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={checkedCount}
+        aria-label={`${checkedCount} of ${total} conditions checked`}
+      >
+        <div className="h-2 rounded-full bg-forest" style={{ width: `${progress}%` }} />
+      </div>
+
+      <div className="no-print mt-3 flex flex-wrap gap-2">
+        <button type="button" className="rounded-md bg-forest px-3 py-2 text-sm text-white" onClick={onCheckAll}>
+          Check all
+        </button>
+        <button type="button" className="rounded-md border border-line bg-white px-3 py-2 text-sm" onClick={onReset}>
+          Reset
+        </button>
+      </div>
+
+      <ul className="mt-4 space-y-2">
+        {conditions.map((item) => {
+          const inputId = `${idPrefix}-${item.id}`
+          return (
+            <li key={item.id}>
+              <label htmlFor={inputId} className="flex cursor-pointer gap-3 rounded-lg border border-line bg-white p-3">
+                <input
+                  id={inputId}
+                  className="mt-1 accent-forest"
+                  type="checkbox"
+                  checked={checked.has(item.id)}
+                  onChange={() => onToggle(item.id)}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">{item.title}</span>
+                    {item.triggerBadge ? (
+                      <span className="rounded-full bg-amber-soft px-2 py-0.5 text-xs font-medium text-amber">
+                        {item.triggerBadge}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="mt-1 block text-xs uppercase tracking-wide text-muted">
+                    {CONDITION_CATEGORY_LABEL[item.category]}
+                  </span>
+                  <span className="mt-1 block text-sm leading-5 text-muted">{item.detail}</span>
+                </span>
+              </label>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}

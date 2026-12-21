@@ -1,3 +1,4 @@
+import type { ApprovalCondition } from '../lib/underwriting/approvalConditions'
 import {
   formatCad,
   formatCadExact,
@@ -6,6 +7,7 @@ import {
 } from '../lib/underwriting/format'
 import { isConsumerProduct } from '../lib/underwriting/consumerCredit'
 import type { CriterionStatus, FitStatus, UnderwritingReport } from '../lib/underwriting/types'
+import { ApprovalConditionsCard } from './ApprovalConditionsCard'
 import { BorrowingPowerStrip } from './BorrowingPowerStrip'
 import { ClosingCostsPanel } from './ClosingCostsPanel'
 
@@ -73,12 +75,22 @@ function RatioMeter({
 
 export function ResultsPanel({
   report,
+  conditions,
+  checkedConditionIds,
+  onToggleCondition,
+  onCheckAllConditions,
+  onResetConditions,
   aGdsMax = 39,
   bGdsMax = 50,
   aTdsMax = 44,
   bTdsMax = 50,
 }: {
   report: UnderwritingReport
+  conditions: readonly ApprovalCondition[]
+  checkedConditionIds: readonly string[]
+  onToggleCondition: (id: string) => void
+  onCheckAllConditions: () => void
+  onResetConditions: () => void
   aGdsMax?: number
   bGdsMax?: number
   aTdsMax?: number
@@ -139,6 +151,15 @@ export function ResultsPanel({
         </p>
         <p className="mt-2 text-sm text-muted">{report.employmentNote}</p>
       </section>
+
+      <ApprovalConditionsCard
+        conditions={conditions}
+        checkedIds={checkedConditionIds}
+        idPrefix="results"
+        onToggle={onToggleCondition}
+        onCheckAll={onCheckAllConditions}
+        onReset={onResetConditions}
+      />
 
       {report.consumerCredit ? (
         <section className="rounded-xl border border-line bg-card p-4 shadow-sm">

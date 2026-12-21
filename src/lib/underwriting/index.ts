@@ -142,6 +142,13 @@ export {
   britishColumbiaPropertyTransferTax,
   cmhcPstRate,
 } from './closingCosts'
+export type { ApprovalCondition, ConditionCategory } from './approvalConditions'
+export {
+  APPROVAL_CONDITIONS_DISCLAIMER,
+  CONDITION_CATEGORY_LABEL,
+  buildApprovalConditions,
+  formatApprovalConditionsMarkdown,
+} from './approvalConditions'
 export {
   formatCad,
   formatCadExact,

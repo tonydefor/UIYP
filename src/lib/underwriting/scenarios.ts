@@ -1,3 +1,4 @@
+import { buildApprovalConditions, formatApprovalConditionsMarkdown } from './approvalConditions'
 import { formatCad, formatCadExact, formatPercent, formatRate } from './format'
 import { publicCanadianBenchmarkProvider } from './providers'
 import type { LenderCriteriaProvider } from './providers'
@@ -313,6 +314,7 @@ export function formatBrokerSummaryText(
   input: UnderwritingInput,
   report: UnderwritingReport,
   generatedAt = new Date().toISOString(),
+  checkedConditionIds: readonly string[] = [],
 ): string {
   const metrics = scenarioMetrics(report)
   const lines: string[] = [
@@ -405,7 +407,12 @@ export function formatBrokerSummaryText(
     }
   }
 
-  lines.push('', BROKER_SUMMARY_DISCLAIMER)
+  lines.push(
+    '',
+    formatApprovalConditionsMarkdown(buildApprovalConditions(input, report), checkedConditionIds),
+    '',
+    BROKER_SUMMARY_DISCLAIMER,
+  )
   return lines.join('\n')
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { buildApprovalConditions } from './lib/underwriting/approvalConditions'
 import { AmortizationMatrix } from './components/AmortizationMatrix'
 import { Assumptions } from './components/Assumptions'
 import { DataSourcesPanel } from './components/DataSourcesPanel'
@@ -59,8 +60,29 @@ export default function App() {
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const [generatedAt, setGeneratedAt] = useState(() => new Date().toISOString())
   const [criteriaOverrides, setCriteriaOverrides] = useState<CriteriaOverrides>({})
+  const [checkedConditionIdsByProduct, setCheckedConditionIdsByProduct] = useState<
+    Partial<Record<ProductKind, string[]>>
+  >({})
   const criteriaProvider = useMemo(() => resolveCriteriaProvider(criteriaOverrides), [criteriaOverrides])
   const report = useMemo(() => buildUnderwritingReport(input, criteriaProvider), [criteriaProvider, input])
+  const approvalConditions = useMemo(() => buildApprovalConditions(input, report), [input, report])
+  const productKind = input.product.product
+  const validConditionIds = new Set(approvalConditions.map((item) => item.id))
+  const storedCheckedIds = checkedConditionIdsByProduct[productKind]
+  const checkedConditionIds = storedCheckedIds?.filter((id) => validConditionIds.has(id)) ?? []
+  if (storedCheckedIds?.some((id) => !validConditionIds.has(id))) {
+    setCheckedConditionIdsByProduct((current) => {
+      const existing = current[productKind]
+      if (!existing) {
+        return current
+      }
+      const pruned = existing.filter((id) => validConditionIds.has(id))
+      if (pruned.length === existing.length && pruned.every((id, index) => id === existing[index])) {
+        return current
+      }
+      return { ...current, [productKind]: pruned }
+    })
+  }
   const whatIfInput = useMemo(() => applyWhatIf(input, adjustments), [input, adjustments])
   const whatIfReport = useMemo(() => buildUnderwritingReport(whatIfInput, criteriaProvider), [criteriaProvider, whatIfInput])
   const levers = useMemo(() => tierUnlockLevers(input, criteriaProvider), [criteriaProvider, input])
@@ -83,6 +105,28 @@ export default function App() {
   useEffect(() => {
     persistSavedScenarios(savedScenarios)
   }, [savedScenarios])
+
+  function toggleCondition(id: string) {
+    setCheckedConditionIdsByProduct((current) => {
+      const existing = current[productKind] ?? []
+      const next = existing.includes(id) ? existing.filter((item) => item !== id) : [...existing, id]
+      return { ...current, [productKind]: next }
+    })
+  }
+
+  function checkAllConditions() {
+    setCheckedConditionIdsByProduct((current) => ({
+      ...current,
+      [productKind]: approvalConditions.map((item) => item.id),
+    }))
+  }
+
+  function resetConditions() {
+    setCheckedConditionIdsByProduct((current) => ({
+      ...current,
+      [productKind]: [],
+    }))
+  }
 
   function resetWhatIf() {
     setAdjustments(EMPTY_WHAT_IF)
@@ -152,7 +196,7 @@ export default function App() {
   }
 
   async function copySummary() {
-    const text = formatBrokerSummaryText(scenarioName, input, report, generatedAt)
+    const text = formatBrokerSummaryText(scenarioName, input, report, generatedAt, checkedConditionIds)
     try {
       await navigator.clipboard.writeText(text)
       setCopyState('copied')
@@ -283,9 +327,14 @@ export default function App() {
         <BrokerReport
           name={scenarioName || defaultScenarioName(input, presetName)}
           report={report}
+          conditions={approvalConditions}
+          checkedConditionIds={checkedConditionIds}
           generatedAt={generatedAt}
           visible={brokerReportOpen}
           copyState={copyState}
+          onToggleCondition={toggleCondition}
+          onCheckAllConditions={checkAllConditions}
+          onResetConditions={resetConditions}
           onPrint={printBrokerReport}
           onCopy={() => {
             void copySummary()
@@ -308,6 +357,11 @@ export default function App() {
           />
           <ResultsPanel
             report={report}
+            conditions={approvalConditions}
+            checkedConditionIds={checkedConditionIds}
+            onToggleCondition={toggleCondition}
+            onCheckAllConditions={checkAllConditions}
+            onResetConditions={resetConditions}
             aGdsMax={criteriaProvider.getTierPolicy(input.product.product, 'A').maxGdsPct ?? 39}
             bGdsMax={criteriaProvider.getTierPolicy(input.product.product, 'B').maxGdsPct ?? 50}
             aTdsMax={criteriaProvider.getTierPolicy(input.product.product, 'A').maxTdsPct}
