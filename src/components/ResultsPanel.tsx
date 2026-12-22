@@ -389,7 +389,7 @@ export function ResultsPanel({
 
       <section>
         <h2 className="mb-3 font-serif text-lg">Who might say yes</h2>
-        <p className="mb-3 text-sm text-muted">Each card uses the same rules as before. The short label is the industry name.</p>
+        <p className="mb-4 text-sm text-slate-600">Dotted terms open a short explanation.</p>
         <div className="grid gap-4 xl:grid-cols-3">
           {tiers.map((tier) => (
             <article key={tier.tier} className="rounded-xl border border-line bg-card p-4 shadow-sm">

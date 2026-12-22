@@ -14,7 +14,7 @@ export function ProductPicker({ product, activePreset, onSwitchProduct, onApplyP
   return (
     <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
       <h2 className="font-serif text-lg">1. What are you looking for?</h2>
-      <p className="mt-1 text-sm text-muted">Pick a loan type, or start from a sample story and edit it.</p>
+      <p className="mt-2 text-sm text-slate-600">Choose a loan, or start from a story.</p>
       <div className="mt-4 grid gap-2 sm:grid-cols-2">
         {PRODUCT_CARDS.map((card) => {
           const selected = product.product === card.kind

@@ -11,6 +11,10 @@ import {
   plainLeverPhrase,
   shareStatus,
   verdictCopy,
+  verdictHeadlineFromFits,
+  VERDICT_ALTERNATIVE,
+  VERDICT_LIKELY,
+  VERDICT_NOT_YET,
 } from './plainLanguage'
 
 const toronto = SAMPLE_PRESETS.find((preset) => preset.id === 'toronto-ftb')!.input
@@ -37,12 +41,21 @@ describe('plain-language helpers', () => {
   })
 
   it('writes a verdict from the existing tier fit', () => {
+    expect(verdictHeadlineFromFits('strong_fit', 'unlikely', 'unlikely')).toBe(VERDICT_LIKELY)
+    expect(verdictHeadlineFromFits('unlikely', 'strong_fit', 'unlikely')).toBe(VERDICT_LIKELY)
+    expect(verdictHeadlineFromFits('borderline', 'unlikely', 'unlikely')).toBe(VERDICT_ALTERNATIVE)
+    expect(verdictHeadlineFromFits('unlikely', 'borderline', 'not_applicable')).toBe(VERDICT_ALTERNATIVE)
+    expect(verdictHeadlineFromFits('unlikely', 'unlikely', 'strong_fit')).toBe(VERDICT_ALTERNATIVE)
+    expect(verdictHeadlineFromFits('unlikely', 'unlikely', 'unlikely')).toBe(VERDICT_NOT_YET)
+
     const strong = verdictCopy(buildUnderwritingReport(toronto))
-    expect(strong.headline.length).toBeGreaterThan(10)
+    expect(strong.headline).toBe(VERDICT_LIKELY)
+    expect(strong.support).toContain('not a formal lender pre-approval')
     expect(strong.bestMatch.length).toBeGreaterThan(0)
 
     const alt = verdictCopy(buildUnderwritingReport(altB))
-    expect(alt.headline === 'You look like a strong fit for major banks').toBe(false)
+    expect([VERDICT_LIKELY, VERDICT_ALTERNATIVE, VERDICT_NOT_YET]).toContain(alt.headline)
+    expect(alt.headline).not.toBe('You look like a strong fit for major banks')
   })
 
   it('phrases unlock levers in everyday words while keeping the dollar amount', () => {

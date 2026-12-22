@@ -1,11 +1,14 @@
 import { formatCad, formatCadExact } from './underwriting/format'
 import type { FitStatus, LenderTierId, ProductKind, TierUnlockLever, UnderwritingReport } from './underwriting/types'
 
-export const APP_SUBTITLE =
-  'See what you could likely borrow in Canada — based on public lender guidelines, not a formal bank approval.'
+export const APP_SUBTITLE = 'See what you could likely borrow in Canada.'
 
 export const APP_DISCLAIMER =
-  'This is a practice estimate from public Canadian lender guidelines. It is not a bank approval, a credit check, or advice from a lawyer, accountant, or mortgage broker. Nothing here connects to your bank.'
+  'Illustrative estimate based on public Canadian lending guidelines — not a formal lender pre-approval.'
+
+export const VERDICT_LIKELY = 'You are likely approved'
+export const VERDICT_ALTERNATIVE = 'You may qualify with alternative lenders'
+export const VERDICT_NOT_YET = 'Not likely approved yet'
 
 export type CreditBandId = 'needs_work' | 'fair' | 'good' | 'great'
 
@@ -92,43 +95,34 @@ function tierFit(report: UnderwritingReport, tier: LenderTierId): FitStatus {
   return report.tiers.find((item) => item.tier === tier)?.fit ?? 'not_applicable'
 }
 
+export function verdictHeadlineFromFits(a: FitStatus, b: FitStatus, c: FitStatus): string {
+  if (a === 'strong_fit' || b === 'strong_fit') {
+    return VERDICT_LIKELY
+  }
+  if (a === 'borderline' || b === 'borderline' || c === 'strong_fit' || c === 'borderline') {
+    return VERDICT_ALTERNATIVE
+  }
+  return VERDICT_NOT_YET
+}
+
 export function verdictCopy(report: UnderwritingReport): VerdictCopy {
   const a = tierFit(report, 'A')
   const b = tierFit(report, 'B')
   const c = tierFit(report, 'C')
+  const headline = verdictHeadlineFromFits(a, b, c)
+  const bestMatch =
+    a === 'strong_fit'
+      ? TIER_PLAIN.A.name
+      : b === 'strong_fit' || b === 'borderline'
+        ? TIER_PLAIN.B.name
+        : c === 'strong_fit' || c === 'borderline'
+          ? TIER_PLAIN.C.name
+          : 'No close match yet'
 
-  if (a === 'strong_fit') {
-    return {
-      headline: 'You look like a strong fit for major banks',
-      support: 'On these public guidelines, a bank or credit union is the first place to try.',
-      bestMatch: TIER_PLAIN.A.name,
-    }
-  }
-  if (a === 'borderline') {
-    return {
-      headline: 'Close — a few tweaks could unlock major banks',
-      support: 'You are near the bank rules. The ideas below show the smallest changes that help.',
-      bestMatch: b === 'strong_fit' ? TIER_PLAIN.B.name : TIER_PLAIN.A.name,
-    }
-  }
-  if (b === 'strong_fit' || b === 'borderline') {
-    return {
-      headline: 'Better fit for alternative lenders right now',
-      support: 'Major-bank rules are a stretch. Alternative lenders are built for more flexible credit or income.',
-      bestMatch: TIER_PLAIN.B.name,
-    }
-  }
-  if (c === 'strong_fit' || c === 'borderline') {
-    return {
-      headline: 'A private lender may be the practical option right now',
-      support: 'This is usually a shorter-term loan that leans on home equity more than income.',
-      bestMatch: TIER_PLAIN.C.name,
-    }
-  }
   return {
-    headline: 'This looks difficult for the usual lender types',
-    support: 'Try a smaller loan, less monthly debt, or a co-signer, then look again.',
-    bestMatch: 'No close match yet',
+    headline,
+    support: APP_DISCLAIMER,
+    bestMatch,
   }
 }
 

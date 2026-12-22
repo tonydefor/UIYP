@@ -60,7 +60,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
     <div className="space-y-6">
       <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
         <h2 className="font-serif text-lg text-ink">2. Your income & credit</h2>
-        <p className="mt-1 text-sm text-muted">What you earn before tax, and what you already pay each month.</p>
+        <p className="mt-2 text-sm text-slate-600">Income before tax, and bills you already pay.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {borrower.employmentStatus === 'salaried' ? (
             <NumberField
@@ -259,7 +259,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
       {isNonRealEstateProduct(product) ? null : (
       <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
         <h2 className="font-serif text-lg text-ink">3. Loan & property details</h2>
-        <p className="mt-1 text-sm text-muted">Only the fields for this loan are shown.</p>
+        <p className="mt-2 text-sm text-slate-600">Only what this loan needs.</p>
         <h3 className="mt-4 text-sm font-medium">Cash needed on closing day</h3>
         <p className="mt-1 text-sm text-muted">Down payment, land transfer tax, and legal or insurance fees.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -374,7 +374,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
       ) : (
         <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
           <h2 className="font-serif text-lg text-ink">3. Loan & property details</h2>
-          <p className="mt-1 text-sm text-muted">Only the fields for this loan are shown.</p>
+          <p className="mt-2 text-sm text-slate-600">Only what this loan needs.</p>
           <h3 className="mt-4 text-sm font-medium text-ink">Where you live now</h3>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <NumberField

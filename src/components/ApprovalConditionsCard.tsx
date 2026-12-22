@@ -1,8 +1,4 @@
-import {
-  APPROVAL_CONDITIONS_DISCLAIMER,
-  type ApprovalCondition,
-  type ConditionCategory,
-} from '../lib/underwriting/approvalConditions'
+import { type ApprovalCondition, type ConditionCategory } from '../lib/underwriting/approvalConditions'
 import { glossaryIdsForLabel } from '../lib/underwriting/glossary'
 import { TermTooltip } from './TermTooltip'
 
@@ -47,10 +43,7 @@ export function ApprovalConditionsCard({
             {checkedCount} of {total} documents checked
           </p>
         </div>
-        <p className="text-sm leading-5 text-muted">
-          The names below are the ones lenders ask for. Each line says what that document is.
-        </p>
-        <p className="text-xs leading-5 text-muted">{APPROVAL_CONDITIONS_DISCLAIMER}</p>
+        <p className="text-sm text-slate-600">Tap a dotted term if you want the plain-English meaning.</p>
       </div>
 
       <div

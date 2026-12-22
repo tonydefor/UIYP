@@ -15,11 +15,9 @@ export function SelfEmployedCard({ profile, onChange }: SelfEmployedCardProps) {
   return (
     <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
       <h2 className="font-serif text-lg text-ink">Self-employed / business owner</h2>
-      <p className="mt-1 text-sm text-muted">
-        Use your income from Line 15000 of your last two <TermTooltip termId="cra" /> tax notices (
-        <TermTooltip termId="noa" />). Major banks use that tax-return income. Alternative lenders can sometimes use{' '}
-        <TermTooltip termId="stated_income">stated income</TermTooltip> from bank statements (
-        <TermTooltip termId="bfs" />).
+      <p className="mt-2 text-sm text-slate-600">
+        Use Line 15000 from your last two <TermTooltip termId="noa" />s. Banks use that. Alternatives may use{' '}
+        <TermTooltip termId="stated_income">stated income</TermTooltip>.
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <NumberField

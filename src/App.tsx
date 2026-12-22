@@ -243,7 +243,7 @@ export default function App() {
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             <p className="text-xs uppercase tracking-[0.18em] text-forest">A plain-English estimate</p>
-            <h1 className="font-serif text-3xl text-ink">Underwriter in Your Pocket</h1>
+            <h1 className="text-3xl font-extrabold tracking-tight text-blue-950 sm:text-4xl">Underwriter in Your Pocket</h1>
             <p className="mt-1 max-w-2xl text-sm text-muted">{APP_SUBTITLE}</p>
           </div>
           <button
@@ -256,8 +256,8 @@ export default function App() {
         </div>
       </header>
 
-      <div className="app-disclaimer no-print border-b border-amber/20 bg-amber-soft">
-        <p className="mx-auto max-w-7xl px-4 py-3 text-sm text-amber">{APP_DISCLAIMER}</p>
+      <div className="app-disclaimer no-print border-b border-blue-100 bg-blue-50/40">
+        <p className="mx-auto max-w-7xl px-4 py-3 text-sm text-blue-950">{APP_DISCLAIMER}</p>
       </div>
 
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6">

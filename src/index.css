@@ -3,17 +3,17 @@
 @theme {
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-serif: "IBM Plex Serif", ui-serif, Georgia, serif;
-  --color-ink: #1b2430;
-  --color-muted: #5c6773;
-  --color-paper: #f4f0e6;
-  --color-card: #fffcf7;
-  --color-line: #ddd4c4;
-  --color-forest: #1f4d3a;
-  --color-forest-soft: #e5efe9;
-  --color-amber: #8a5a12;
-  --color-amber-soft: #f6ead3;
-  --color-rose: #8b3040;
-  --color-rose-soft: #f6e4e7;
+  --color-ink: #172554;
+  --color-muted: #334155;
+  --color-paper: #ffffff;
+  --color-card: #ffffff;
+  --color-line: #dbeafe;
+  --color-forest: #2563eb;
+  --color-forest-soft: #eff6ff;
+  --color-amber: #1e3a8a;
+  --color-amber-soft: #eff6ff;
+  --color-rose: #9f1239;
+  --color-rose-soft: #fff1f2;
 }
 
 html,
@@ -24,10 +24,31 @@ body,
 
 body {
   margin: 0;
-  background: var(--color-paper);
-  color: var(--color-ink);
+  background: #fff;
+  color: #172554;
   font-family: var(--font-sans);
   overflow-x: clip;
+}
+
+h1,
+h2,
+summary.font-serif {
+  color: #172554;
+  letter-spacing: -0.025em;
+}
+
+h2.font-serif,
+summary.font-serif {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+@media (min-width: 640px) {
+  h2.font-serif,
+  summary.font-serif {
+    font-size: 1.875rem;
+  }
 }
 
 input,
