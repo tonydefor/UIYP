@@ -1,4 +1,4 @@
-# Underwriter in Your Pocket
+# Ratio — Your Underwriter in Your Pocket
 
 Canadian mortgage, HELOC, and line-of-credit pre-qualification tool.
 

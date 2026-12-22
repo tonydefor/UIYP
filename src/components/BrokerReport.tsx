@@ -91,9 +91,15 @@ export function BrokerReport({
         </button>
       </div>
 
-      <div className="broker-report-header border-b border-line pb-3">
-        <p className="text-xs uppercase tracking-[0.18em] text-forest">Canadian pre-qualification</p>
-        <h2 className="font-serif text-2xl">Your borrowing estimate</h2>
+      <div className="broker-report-header flex items-center gap-3 border-b border-line pb-3">
+        <img src="/ratio-icon.png" alt="" width={48} height={48} className="h-12 w-12 shrink-0" />
+        <div className="min-w-0">
+          <h2 className="text-2xl font-extrabold tracking-tight text-blue-950">Ratio</h2>
+          <p className="text-sm font-semibold text-blue-800">Your Underwriter in Your Pocket</p>
+        </div>
+      </div>
+      <div className="mt-3">
+        <p className="text-sm font-medium">Your borrowing estimate</p>
         <p className="mt-2 text-sm">Scenario: {name}</p>
         <p className="text-sm">Generated: {formatGeneratedAt(generatedAt)}</p>
         <p className="text-sm">Product: {productLabel(input.product)}</p>

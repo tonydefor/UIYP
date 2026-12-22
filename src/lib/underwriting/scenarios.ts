@@ -318,7 +318,7 @@ export function formatBrokerSummaryText(
 ): string {
   const metrics = scenarioMetrics(report)
   const lines: string[] = [
-    '# Underwriter in Your Pocket — Pre-Qualification Summary',
+    '# Ratio — Your Underwriter in Your Pocket — Pre-Qualification Summary',
     '',
     `Scenario: ${name.trim() || defaultScenarioName(input)}`,
     `Generated: ${formatGeneratedAt(generatedAt)}`,

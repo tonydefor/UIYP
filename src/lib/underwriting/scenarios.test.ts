@@ -197,7 +197,7 @@ describe('formatBrokerSummaryText', () => {
       buildUnderwritingReport(coSignedAltB),
       '2026-12-19T18:00:00.000Z',
     )
-    expect(altBText).toContain('Underwriter in Your Pocket — Pre-Qualification Summary')
+    expect(altBText).toContain('Ratio — Your Underwriter in Your Pocket — Pre-Qualification Summary')
     expect(altBText).toContain('Scenario: Alt-B refinance + co-signer')
     expect(altBText).toContain('Generated: Dec 19, 2026')
     expect(altBText).toContain('UTC')

@@ -241,10 +241,19 @@ export default function App() {
     <div className="min-h-screen overflow-x-clip">
       <header className="no-print border-b border-line bg-card">
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="min-w-0">
-            <p className="text-xs uppercase tracking-[0.18em] text-forest">A plain-English estimate</p>
-            <h1 className="text-3xl font-extrabold tracking-tight text-blue-950 sm:text-4xl">Underwriter in Your Pocket</h1>
-            <p className="mt-1 max-w-2xl text-sm text-muted">{APP_SUBTITLE}</p>
+          <div className="flex min-w-0 items-center gap-3">
+            <img
+              src="/ratio-icon.png"
+              alt=""
+              width={56}
+              height={56}
+              className="h-12 w-12 shrink-0 sm:h-14 sm:w-14"
+            />
+            <div className="min-w-0">
+              <h1 className="text-3xl font-extrabold tracking-tight text-blue-950 sm:text-4xl">Ratio</h1>
+              <p className="text-sm font-semibold text-blue-800 sm:text-base">Your Underwriter in Your Pocket</p>
+              <p className="mt-1 max-w-2xl text-sm text-muted">{APP_SUBTITLE}</p>
+            </div>
           </div>
           <button
             type="button"
