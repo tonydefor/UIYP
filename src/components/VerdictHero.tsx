@@ -9,6 +9,7 @@ import {
   verdictCopy,
 } from '../lib/plainLanguage'
 import type { TierUnlockLever, UnderwritingReport } from '../lib/underwriting/types'
+import { TermTooltip } from './TermTooltip'
 
 type VerdictHeroProps = {
   report: UnderwritingReport
@@ -34,7 +35,19 @@ function ShareBar({
   return (
     <div>
       <div className="mb-1 flex items-baseline justify-between gap-3">
-        <span className="text-sm font-medium">{label}</span>
+        <span className="text-sm font-medium">
+          {label}
+          {label.startsWith('Housing share') ? (
+            <span className="ml-1 font-normal">
+              (<TermTooltip termId="gds" />)
+            </span>
+          ) : null}
+          {label.startsWith('Total debt share') ? (
+            <span className="ml-1 font-normal">
+              (<TermTooltip termId="tds" />)
+            </span>
+          ) : null}
+        </span>
         <span className="tabular text-sm">{formatPercent(value)}</span>
       </div>
       <div className="h-2.5 overflow-hidden rounded-full bg-paper">

@@ -1,6 +1,8 @@
+import type { ReactNode } from 'react'
+
 type NumberFieldProps = {
   id: string
-  label: string
+  label: ReactNode
   value: number
   onChange: (value: number) => void
   prefix?: string

@@ -2,6 +2,7 @@ import { formatCad } from '../lib/underwriting/format'
 import { computeSelfEmployedQualifyingIncome } from '../lib/underwriting/selfEmployed'
 import type { SelfEmployedProfile } from '../lib/underwriting/types'
 import { NumberField } from './fields'
+import { TermTooltip } from './TermTooltip'
 
 type SelfEmployedCardProps = {
   profile: SelfEmployedProfile
@@ -15,8 +16,10 @@ export function SelfEmployedCard({ profile, onChange }: SelfEmployedCardProps) {
     <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
       <h2 className="font-serif text-lg text-ink">Self-employed / business owner</h2>
       <p className="mt-1 text-sm text-muted">
-        Use your income from Line 15000 of your last two CRA tax notices. Major banks use that tax-return income.
-        Alternative lenders can sometimes use a higher figure you state from bank statements.
+        Use your income from Line 15000 of your last two <TermTooltip termId="cra" /> tax notices (
+        <TermTooltip termId="noa" />). Major banks use that tax-return income. Alternative lenders can sometimes use{' '}
+        <TermTooltip termId="stated_income">stated income</TermTooltip> from bank statements (
+        <TermTooltip termId="bfs" />).
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <NumberField

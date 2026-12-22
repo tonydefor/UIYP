@@ -14,6 +14,7 @@ import { ScenarioComparison } from './components/ScenarioComparison'
 import { VerdictHero } from './components/VerdictHero'
 import { WhatIfExplorer } from './components/WhatIfExplorer'
 import { APP_DISCLAIMER, APP_SUBTITLE } from './lib/plainLanguage'
+import { useGlossary } from './components/glossary-context'
 import { defaultProduct } from './lib/underwriting/defaults'
 import { SAMPLE_PRESETS, DEFAULT_INPUT } from './lib/underwriting/presets'
 import { buildUnderwritingReport } from './lib/underwriting/report'
@@ -47,6 +48,7 @@ function downloadJson(filename: string, contents: string) {
 }
 
 export default function App() {
+  const { openGlossary } = useGlossary()
   const [input, setInput] = useState<UnderwritingInput>(DEFAULT_INPUT)
   const [activePreset, setActivePreset] = useState<string>(SAMPLE_PRESETS[0].id)
   const [adjustments, setAdjustments] = useState<WhatIfAdjustments>(EMPTY_WHAT_IF)
@@ -238,10 +240,19 @@ export default function App() {
   return (
     <div className="min-h-screen overflow-x-clip">
       <header className="no-print border-b border-line bg-card">
-        <div className="mx-auto max-w-7xl px-4 py-4">
-          <p className="text-xs uppercase tracking-[0.18em] text-forest">A plain-English estimate</p>
-          <h1 className="font-serif text-3xl text-ink">Underwriter in Your Pocket</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted">{APP_SUBTITLE}</p>
+        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-xs uppercase tracking-[0.18em] text-forest">A plain-English estimate</p>
+            <h1 className="font-serif text-3xl text-ink">Underwriter in Your Pocket</h1>
+            <p className="mt-1 max-w-2xl text-sm text-muted">{APP_SUBTITLE}</p>
+          </div>
+          <button
+            type="button"
+            className="shrink-0 rounded-full border border-line bg-white px-3 py-2 text-sm"
+            onClick={() => openGlossary()}
+          >
+            Glossary
+          </button>
         </div>
       </header>
 

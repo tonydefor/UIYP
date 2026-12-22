@@ -3,6 +3,8 @@ import {
   type ApprovalCondition,
   type ConditionCategory,
 } from '../lib/underwriting/approvalConditions'
+import { glossaryIdsForLabel } from '../lib/underwriting/glossary'
+import { TermTooltip } from './TermTooltip'
 
 const CATEGORY_PLAIN: Record<ConditionCategory, string> = {
   income: 'Income',
@@ -87,11 +89,16 @@ export function ApprovalConditionsCard({
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{item.title}</span>
-                    {item.triggerBadge ? (
-                      <span className="rounded-full bg-amber-soft px-2 py-0.5 text-xs font-medium text-amber">
-                        {item.triggerBadge}
-                      </span>
-                    ) : null}
+                    {(() => {
+                      const ids = glossaryIdsForLabel(item.title)
+                      if (item.triggerBadge === 'Co-signer' && !ids.includes('co_signer')) {
+                        ids.push('co_signer')
+                      }
+                      if (item.triggerBadge === 'Insured LTV > 80%' && !ids.includes('ltv')) {
+                        ids.push('ltv')
+                      }
+                      return ids.slice(0, 2).map((id) => <TermTooltip key={id} termId={id} />)
+                    })()}
                   </span>
                   <span className="mt-1 block text-xs uppercase tracking-wide text-muted">
                     {CATEGORY_PLAIN[item.category]}

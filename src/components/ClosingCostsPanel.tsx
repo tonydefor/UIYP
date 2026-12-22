@@ -1,8 +1,9 @@
 import { cmhcPstLabel } from '../lib/underwriting/closingCosts'
+import { TermTooltip } from './TermTooltip'
 import { formatCad, formatCadExact, formatRate } from '../lib/underwriting/format'
 import type { ClosingCostsReport, UnderwritingReport } from '../lib/underwriting/types'
 
-function MoneyRow({ label, value, credit = false }: { label: string; value: number; credit?: boolean }) {
+function MoneyRow({ label, value, credit = false }: { label: import('react').ReactNode; value: number; credit?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-3 border-t border-line py-2 text-sm">
       <span className="text-muted">{label}</span>
@@ -43,14 +44,25 @@ export function ClosingCostsPanel({ report }: { report: UnderwritingReport }) {
 
       <div className="mt-4">
         {purchase ? <MoneyRow label="Down payment" value={costs.downPayment} /> : null}
-        {purchase ? <MoneyRow label="Provincial land transfer tax" value={costs.landTransferTax.provincialTax} /> : null}
+        {purchase ? (
+          <div className="flex items-baseline justify-between gap-3 border-t border-line py-2 text-sm">
+            <span className="text-muted">
+              Provincial <TermTooltip termId="ltt">land transfer tax</TermTooltip>
+            </span>
+            <span className="tabular">{formatCadExact(costs.landTransferTax.provincialTax)}</span>
+          </div>
+        ) : null}
         {purchase && showToronto ? (
           <MoneyRow label="Toronto municipal land transfer tax" value={costs.landTransferTax.municipalTax} />
         ) : null}
         {purchase && rebates > 0 ? <MoneyRow label="First-time buyer rebates" value={rebates} credit /> : null}
         {purchase ? (
           <MoneyRow
-            label={`CMHC PST, cash at closing (${formatRate(costs.cmhcPstRate)})`}
+            label={
+              <>
+                <TermTooltip termId="cmhc" /> <TermTooltip termId="pst" /> at closing ({formatRate(costs.cmhcPstRate)})
+              </>
+            }
             value={costs.cmhcPstAmount}
           />
         ) : null}

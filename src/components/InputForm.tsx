@@ -14,6 +14,7 @@ import type {
   VehicleCondition,
 } from '../lib/underwriting/types'
 import { NumberField, SelectField } from './fields'
+import { TermTooltip } from './TermTooltip'
 import { RentalPortfolio } from './RentalPortfolio'
 import { SelfEmployedCard } from './SelfEmployedCard'
 
@@ -137,7 +138,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
           <span>
             <span className="font-medium">Self-employed?</span>
             <span className="mt-0.5 block text-xs text-muted">
-              Use your income from Line 15000 of your last two CRA tax notices.
+              Use your income from Line 15000 of your last two <TermTooltip termId="cra" /> tax notices.
             </span>
           </span>
         </label>
@@ -153,7 +154,9 @@ export function InputForm({ input, onChange }: InputFormProps) {
               }
             />
             <span>
-              <span className="font-medium">Adding a co-signer?</span>
+              <span className="font-medium">
+                Adding a <TermTooltip termId="co_signer">co-signer</TermTooltip>?
+              </span>
               <span className="mt-0.5 block text-xs text-muted">
                 Someone who promises to help pay if you cannot. Their income and debts are counted too.
               </span>

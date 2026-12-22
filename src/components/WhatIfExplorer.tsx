@@ -1,4 +1,5 @@
 import { plainLeverPhrase, TIER_PLAIN } from '../lib/plainLanguage'
+import { TermCluster } from './TermTooltip'
 import { formatCad, formatPercent } from '../lib/underwriting/format'
 import type {
   FitStatus,
@@ -88,6 +89,7 @@ export function WhatIfExplorer({
           <p className="mt-1 text-sm text-muted">
             Move the sliders to see what would change. Nothing is saved until you apply it to your numbers.
           </p>
+          <TermCluster ids={['gds', 'tds', 'ltv', 'a_tier', 'cmhc', 'pst']} />
         </div>
         <div className="flex gap-2">
           <button

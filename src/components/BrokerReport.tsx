@@ -3,6 +3,7 @@ import { BROKER_SUMMARY_DISCLAIMER, formatGeneratedAt, productLabel } from '../l
 import { formatCad, formatCadExact, formatPercent, formatRate } from '../lib/underwriting/format'
 import type { FitStatus, UnderwritingReport } from '../lib/underwriting/types'
 import { ApprovalConditionsCard } from './ApprovalConditionsCard'
+import { TermLabel } from './TermTooltip'
 
 const FIT_LABEL: Record<FitStatus, string> = {
   strong_fit: 'Strong fit',
@@ -43,7 +44,9 @@ type BrokerReportProps = {
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-3 border-t border-line py-1.5 text-sm">
-      <span className="text-muted">{label}</span>
+      <span className="text-muted">
+        <TermLabel label={label} />
+      </span>
       <span className="tabular text-right">{value}</span>
     </div>
   )

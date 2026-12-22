@@ -7,7 +7,9 @@ import {
 } from '../lib/underwriting/format'
 import { isConsumerProduct } from '../lib/underwriting/consumerCredit'
 import type { CriterionStatus, FitStatus, UnderwritingReport } from '../lib/underwriting/types'
+import { glossaryIdsForLabel } from '../lib/underwriting/glossary'
 import { BorrowingPowerStrip } from './BorrowingPowerStrip'
+import { TermCluster, TermLabel, TermTooltip } from './TermTooltip'
 
 const FIT_LABEL: Record<FitStatus, string> = {
   strong_fit: fitPlainLabel('strong_fit'),
@@ -99,6 +101,7 @@ export function ResultsPanel({
 
       <details className="rounded-xl border border-line bg-card p-4 shadow-sm">
         <summary className="cursor-pointer font-serif text-lg">See the underwriting math</summary>
+        <TermCluster ids={['stress_test', 'osfi', 'gds', 'tds', 'ltv', 'equity', 'cmhc', 'heloc', 'noa', 'co_signer', 'stated_income']} />
         <h3 className="mt-4 font-medium">Safety-buffer test rate</h3>
         <p className="mt-1 text-sm text-muted">
           Canadian banks check if you could still afford payments if rates rose by 2%, or at least 5.25%.
@@ -277,7 +280,7 @@ export function ResultsPanel({
       <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
         <h3 className="mt-6 font-medium">Housing share and total debt share</h3>
         <p className="mt-1 text-sm text-muted">
-          Housing share is often called GDS. Total debt share is often called TDS.
+          Housing share is often called <TermTooltip termId="gds" />. Total debt share is often called <TermTooltip termId="tds" />.
         </p>
         <div className="mt-4 space-y-4">
           <RatioMeter label="Housing share for major banks" value={ratios.gdsPercent} aMarker={aGdsMax} bMarker={bGdsMax} />
@@ -293,7 +296,9 @@ export function ResultsPanel({
             <dd className="tabular">{formatCadExact(report.bTierRatios.grossMonthlyIncome)}</dd>
           </div>
           <div>
-            <dt className="text-xs uppercase tracking-wide text-muted">B-tier GDS / TDS</dt>
+            <dt className="text-xs uppercase tracking-wide text-muted">
+              <TermLabel label="B-tier GDS / TDS" />
+            </dt>
             <dd className="tabular">
               {formatPercent(report.bTierRatios.gdsPercent)} / {formatPercent(report.bTierRatios.tdsPercent)}
             </dd>
@@ -328,23 +333,31 @@ export function ResultsPanel({
         <p className="mt-1 text-sm text-muted">Lenders call this LTV. It is the loan divided by the home's value.</p>
         <dl className="mt-4 grid gap-3 sm:grid-cols-2">
           <div>
-            <dt className="text-xs uppercase tracking-wide text-muted">LTV</dt>
+            <dt className="text-xs uppercase tracking-wide text-muted">
+              <TermLabel label="LTV" />
+            </dt>
             <dd className="tabular text-lg">{equity.ltvPercent === null ? '—' : formatPercent(equity.ltvPercent)}</dd>
           </div>
           <div>
-            <dt className="text-xs uppercase tracking-wide text-muted">Combined LTV</dt>
+            <dt className="text-xs uppercase tracking-wide text-muted">
+              <TermLabel label="Combined LTV" />
+            </dt>
             <dd className="tabular text-lg">
               {equity.combinedLtvPercent === null ? '—' : formatPercent(equity.combinedLtvPercent)}
             </dd>
           </div>
           <div>
-            <dt className="text-xs uppercase tracking-wide text-muted">Equity</dt>
+            <dt className="text-xs uppercase tracking-wide text-muted">
+              <TermLabel label="Equity" />
+            </dt>
             <dd className="tabular text-lg">
               {equity.equityAmount === null ? '—' : formatCad(equity.equityAmount)}
             </dd>
           </div>
           <div>
-            <dt className="text-xs uppercase tracking-wide text-muted">CMHC premium</dt>
+            <dt className="text-xs uppercase tracking-wide text-muted">
+              <TermTooltip termId="cmhc">CMHC premium</TermTooltip>
+            </dt>
             <dd className="tabular text-lg">
               {equity.cmhcPremiumAmount > 0
                 ? `${formatCadExact(equity.cmhcPremiumAmount)} (${formatRate(equity.cmhcPremiumRate)})`
@@ -382,7 +395,9 @@ export function ResultsPanel({
             <article key={tier.tier} className="rounded-xl border border-line bg-card p-4 shadow-sm">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs uppercase tracking-wide text-muted">{TIER_PLAIN[tier.tier].pill}</p>
+                  <p className="text-xs uppercase tracking-wide text-muted">
+                    <TermTooltip termId={tier.tier === 'A' ? 'a_tier' : tier.tier === 'B' ? 'b_tier' : 'c_tier'} />
+                  </p>
                   <h3 className="font-medium">{TIER_PLAIN[tier.tier].name}</h3>
                   <p className="text-xs text-muted">{TIER_PLAIN[tier.tier].note}</p>
                 </div>
@@ -398,9 +413,15 @@ export function ResultsPanel({
                     <div className="flex items-start justify-between gap-2">
                       <span>
                         {plainCriterionTitle(item.label)}
-                        {plainCriterionTitle(item.label) !== item.label ? (
-                          <span className="ml-2 text-xs font-normal text-muted">{item.label}</span>
-                        ) : null}
+                        {plainCriterionTitle(item.label) !== item.label
+                          ? glossaryIdsForLabel(item.label)
+                              .slice(0, 2)
+                              .map((id) => (
+                                <span key={id} className="ml-1 text-xs font-normal text-muted">
+                                  <TermTooltip termId={id} />
+                                </span>
+                              ))
+                          : null}
                       </span>
                       <span className={`shrink-0 font-medium ${CRITERION_CLASS[item.status]}`}>
                         {criterionPlainLabel(item.status)}

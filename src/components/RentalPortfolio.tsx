@@ -2,6 +2,7 @@ import { formatCad, formatCadExact, formatPercent } from '../lib/underwriting/fo
 import { computeRentalPortfolioImpact, createRentalProperty } from '../lib/underwriting/rental'
 import type { RentalIncomeMethod, RentalProperty } from '../lib/underwriting/types'
 import { NumberField, TextField } from './fields'
+import { TermLabel } from './TermTooltip'
 
 type RentalPortfolioProps = {
   properties: RentalProperty[]
@@ -152,16 +153,20 @@ export function RentalPortfolio({ properties, method, onChange }: RentalPortfoli
                     </div>
                     <div>
                       <dt className="text-xs uppercase tracking-wide text-muted">
-                        {row.netMonthlyImpact >= 0 ? 'Income surplus' : 'TDS debt shortfall'}
+                        {row.netMonthlyImpact >= 0 ? 'Income surplus' : <TermLabel label="TDS debt shortfall" />}
                       </dt>
                       <dd className="tabular">{formatCadExact(Math.abs(row.netMonthlyImpact))}</dd>
                     </div>
                     <div>
-                      <dt className="text-xs uppercase tracking-wide text-muted">Equity</dt>
+                      <dt className="text-xs uppercase tracking-wide text-muted">
+                        <TermLabel label="Equity" />
+                      </dt>
                       <dd className="tabular">{formatCad(row.equity)}</dd>
                     </div>
                     <div>
-                      <dt className="text-xs uppercase tracking-wide text-muted">LTV</dt>
+                      <dt className="text-xs uppercase tracking-wide text-muted">
+                        <TermLabel label="LTV" />
+                      </dt>
                       <dd className="tabular">{row.ltvPercent === null ? '—' : formatPercent(row.ltvPercent)}</dd>
                     </div>
                   </dl>

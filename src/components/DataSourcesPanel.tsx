@@ -24,6 +24,7 @@ import type { DetectedRecurringItem } from '../lib/underwriting/bankImport'
 import type { CriteriaOverrides, LenderCriteriaProvider } from '../lib/underwriting/providers'
 import type { UnderwritingInput } from '../lib/underwriting/types'
 import { NumberField } from './fields'
+import { TermCluster, TermLabel } from './TermTooltip'
 
 type DataSourcesPanelProps = {
   input: UnderwritingInput
@@ -129,6 +130,7 @@ export function DataSourcesPanel({
       <p className="mt-1 text-sm text-muted">
         Bring in a bank spreadsheet or a credit-report file from this device, or adjust the guideline numbers. Nothing is sent to a bank.
       </p>
+      <TermCluster ids={['equifax', 'transunion', 'pipeda', 'a_tier', 'b_tier', 'c_tier', 'gds', 'tds', 'ltv']} />
       <div className="mt-4 flex flex-wrap gap-2">
         <button
           type="button"
@@ -336,7 +338,7 @@ export function DataSourcesPanel({
               <NumberField
                 key={field.key}
                 id={`policy-${field.key}`}
-                label={field.label}
+                label={<TermLabel label={field.label} />}
                 suffix={field.suffix || undefined}
                 step={field.suffix === '%' ? 0.5 : 1}
                 value={overrides[field.key] ?? field.fallback}

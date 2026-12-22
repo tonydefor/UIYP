@@ -1,7 +1,10 @@
+import { TermCluster } from './TermTooltip'
+
 export function Assumptions() {
   return (
     <details className="rounded-xl border border-line bg-card p-4 shadow-sm">
       <summary className="cursor-pointer font-serif text-lg">See the underwriting math</summary>
+      <TermCluster ids={['gds', 'tds', 'ltv', 'pti', 'osfi', 'stress_test', 'cmhc', 'pst', 'ltt', 'heloc', 'noa', 'equifax', 'transunion', 'pipeda', 'a_tier', 'b_tier', 'c_tier']} />
       <div className="mt-4 space-y-3 text-sm leading-6 text-muted">
         <p>
           Every figure in this tool is an illustrative public Canadian benchmark. It is not a lender policy, approval, or

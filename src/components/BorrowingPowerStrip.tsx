@@ -1,4 +1,5 @@
 import { TIER_PLAIN } from '../lib/plainLanguage'
+import { TermTooltip } from './TermTooltip'
 import { formatCad } from '../lib/underwriting/format'
 import type { TierBorrowingPower } from '../lib/underwriting/types'
 
@@ -24,7 +25,9 @@ export function BorrowingPowerStrip({ powers }: { powers: TierBorrowingPower[] }
       <div className="mt-4 grid gap-3 md:grid-cols-3">
         {powers.map((power) => (
           <article key={power.tier} className="rounded-lg border border-line bg-white p-3">
-            <p className="text-xs uppercase tracking-wide text-muted">{TIER_PLAIN[power.tier].pill}</p>
+            <p className="text-xs uppercase tracking-wide text-muted">
+              <TermTooltip termId={power.tier === 'A' ? 'a_tier' : power.tier === 'B' ? 'b_tier' : 'c_tier'} />
+            </p>
             <p className="text-sm font-medium">{TIER_PLAIN[power.tier].name}</p>
             {power.applicable ? (
               <>

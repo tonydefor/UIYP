@@ -8,6 +8,7 @@ import { formatCadExact, formatPercent, formatRate } from '../lib/underwriting/f
 import type { RateTermId, RateTermOverrides } from '../lib/underwriting/amortizationMatrix'
 import type { UnderwritingInput } from '../lib/underwriting/types'
 import { NumberField } from './fields'
+import { TermCluster, TermLabel } from './TermTooltip'
 
 type AmortizationMatrixProps = {
   input: UnderwritingInput
@@ -63,6 +64,7 @@ export function AmortizationMatrix({ input }: AmortizationMatrixProps) {
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 className="font-serif text-lg">Compare payment options and future renewals</h2>
+          <TermCluster ids={['amortization', 'stress_test', 'gds', 'tds', 'cmhc']} />
           <p className="mt-1 text-sm text-muted">
             See how the payment changes if you take longer to pay the mortgage off, or if the rate is higher when it renews.
             These are examples, not bank quotes.
@@ -106,9 +108,13 @@ export function AmortizationMatrix({ input }: AmortizationMatrixProps) {
           <thead>
             <tr className="text-xs uppercase tracking-wide text-muted">
               <th className="px-3 py-2">Term</th>
-              <th className="px-3 py-2">Amort.</th>
+              <th className="px-3 py-2">
+                <TermLabel label="Amortization" />
+              </th>
               <th className="px-3 py-2">Monthly payment</th>
-              <th className="px-3 py-2">Stress GDS / TDS</th>
+              <th className="px-3 py-2">
+                <TermLabel label="Stress GDS / TDS" />
+              </th>
               <th className="px-3 py-2">Principal paid</th>
               <th className="px-3 py-2">Interest over term</th>
               <th className="px-3 py-2">Balance at renewal</th>
@@ -196,7 +202,9 @@ export function AmortizationMatrix({ input }: AmortizationMatrixProps) {
                 <th className="px-3 py-2">New payment</th>
                 <th className="px-3 py-2">Monthly delta</th>
                 <th className="px-3 py-2">% change</th>
-                <th className="px-3 py-2">Projected TDS</th>
+                <th className="px-3 py-2">
+                  <TermLabel label="Projected TDS" />
+                </th>
               </tr>
             </thead>
             <tbody>

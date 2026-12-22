@@ -9,6 +9,7 @@ import {
 import { formatCad, formatCadExact, formatPercent, formatRate } from '../lib/underwriting/format'
 import type { FitStatus } from '../lib/underwriting/types'
 import type { ScenarioComparison as ScenarioComparisonModel, ScenarioComparisonEntry } from '../lib/underwriting/scenarios'
+import { TermLabel } from './TermTooltip'
 
 const FIT_LABEL: Record<FitStatus, string> = {
   strong_fit: 'Strong fit',
@@ -225,7 +226,9 @@ export function ScenarioComparison({ comparison }: { comparison: ScenarioCompari
           <tbody>
             {rows.map((row) => (
               <tr key={row.label}>
-                <th className="border-t border-line px-3 py-2 text-sm font-medium text-muted">{row.label}</th>
+                <th className="border-t border-line px-3 py-2 text-sm font-medium text-muted">
+                  <TermLabel label={row.label} />
+                </th>
                 {comparison.entries.map((entry) => {
                   const cell = row.render(entry)
                   return (
