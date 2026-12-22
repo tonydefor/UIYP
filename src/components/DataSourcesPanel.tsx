@@ -124,29 +124,32 @@ export function DataSourcesPanel({
   }
 
   return (
-    <details className="rounded-xl border border-line bg-card p-4 shadow-sm" open>
-      <summary className="cursor-pointer font-serif text-lg">Data Sources & Lender Policy</summary>
+    <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
+      <h2 className="font-serif text-lg">Import statements or customize rules</h2>
+      <p className="mt-1 text-sm text-muted">
+        Bring in a bank spreadsheet or a credit-report file from this device, or adjust the guideline numbers. Nothing is sent to a bank.
+      </p>
       <div className="mt-4 flex flex-wrap gap-2">
         <button
           type="button"
           className={`rounded-full px-3 py-2 text-sm ${tab === 'policy' ? 'bg-forest text-white' : 'border border-line bg-white'}`}
           onClick={() => setTab('policy')}
         >
-          Lender Criteria Policy
+          Customize the rules
         </button>
         <button
           type="button"
           className={`rounded-full px-3 py-2 text-sm ${tab === 'import' ? 'bg-forest text-white' : 'border border-line bg-white'}`}
           onClick={() => setTab('import')}
         >
-          Import Bank CSV (Local / Sample)
+          Bank statement file
         </button>
         <button
           type="button"
           className={`rounded-full px-3 py-2 text-sm ${tab === 'credit' ? 'bg-forest text-white' : 'border border-line bg-white'}`}
           onClick={() => setTab('credit')}
         >
-          Credit Report (Equifax / TransUnion)
+          Credit report file
         </button>
       </div>
 
@@ -483,6 +486,6 @@ export function DataSourcesPanel({
           ) : null}
         </div>
       )}
-    </details>
+    </section>
   )
 }

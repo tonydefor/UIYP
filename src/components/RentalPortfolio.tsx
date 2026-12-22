@@ -23,9 +23,9 @@ export function RentalPortfolio({ properties, method, onChange }: RentalPortfoli
     <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
       <div className="space-y-3">
         <div>
-          <h2 className="font-serif text-lg text-ink">Rental and other properties</h2>
+          <h3 className="font-medium text-ink">Your rental homes</h3>
           <p className="mt-1 text-sm text-muted">
-            Toggle the illustrative 50% add-back or 80% rental-offset worksheet. Carrying cost includes 50% of condo fees.
+            Add each rental. Lenders usually count part of the rent as income and the full carrying cost as debt.
           </p>
         </div>
         <button

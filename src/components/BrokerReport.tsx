@@ -90,7 +90,7 @@ export function BrokerReport({
 
       <div className="broker-report-header border-b border-line pb-3">
         <p className="text-xs uppercase tracking-[0.18em] text-forest">Canadian pre-qualification</p>
-        <h2 className="font-serif text-2xl">Underwriter in Your Pocket — Pre-Qualification Summary</h2>
+        <h2 className="font-serif text-2xl">Your borrowing estimate</h2>
         <p className="mt-2 text-sm">Scenario: {name}</p>
         <p className="text-sm">Generated: {formatGeneratedAt(generatedAt)}</p>
         <p className="text-sm">Product: {productLabel(input.product)}</p>

@@ -1,7 +1,7 @@
 export function Assumptions() {
   return (
     <details className="rounded-xl border border-line bg-card p-4 shadow-sm">
-      <summary className="cursor-pointer font-serif text-lg">Benchmark assumptions and formulas</summary>
+      <summary className="cursor-pointer font-serif text-lg">See the underwriting math</summary>
       <div className="mt-4 space-y-3 text-sm leading-6 text-muted">
         <p>
           Every figure in this tool is an illustrative public Canadian benchmark. It is not a lender policy, approval, or

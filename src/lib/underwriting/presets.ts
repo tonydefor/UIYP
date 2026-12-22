@@ -17,8 +17,8 @@ const NO_RENTALS = {
 export const SAMPLE_PRESETS: SamplePreset[] = [
   {
     id: 'toronto-ftb',
-    name: 'Toronto first-time buyer',
-    summary: 'Insured purchase, 10% down, dual salaried income',
+    name: 'First-time condo buyer',
+    summary: 'A couple buying a Toronto condo with 10% down.',
     input: {
       borrower: {
         primaryGrossAnnualIncome: 128_000,
@@ -60,8 +60,8 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
   },
   {
     id: 'self-employed-heloc',
-    name: 'Self-employed HELOC',
-    summary: 'Existing mortgage plus a requested home-equity line',
+    name: 'Homeowner tapping equity',
+    summary: 'A self-employed homeowner adding a line against their home.',
     input: {
       borrower: {
         primaryGrossAnnualIncome: 180_000,
@@ -100,8 +100,8 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
   },
   {
     id: 'alt-b-refi',
-    name: 'Alt-B debt consolidation refinance',
-    summary: 'Credit and ratios outside prime, 75% LTV refinance',
+    name: 'Rebuilding credit while refinancing',
+    summary: 'A refinance where credit and debts sit outside typical bank rules.',
     input: {
       borrower: {
         primaryGrossAnnualIncome: 140_000,
@@ -140,8 +140,8 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
   },
   {
     id: 'unsecured-loc',
-    name: 'Unsecured line of credit',
-    summary: 'Revolving credit scored with the 3% payment rule',
+    name: 'Everyday credit line',
+    summary: 'A straightforward line of credit for everyday borrowing.',
     input: {
       borrower: {
         primaryGrossAnnualIncome: 78_000,
@@ -183,7 +183,7 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
   {
     id: 'self-employed-rental',
     name: 'Self-employed + rental',
-    summary: 'Ontario owner with declining NOA, stated B-tier income, and one rental',
+    summary: 'A business owner who also has one rental property.',
     input: {
       borrower: {
         primaryGrossAnnualIncome: 145_000,
@@ -244,8 +244,8 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
   },
   {
     id: 'unsecured-loan',
-    name: 'Unsecured personal loan',
-    summary: 'Prime personal loan scored on installment TDS and tier caps',
+    name: 'A personal loan',
+    summary: 'Borrowing a set amount and paying it off over time.',
     input: {
       borrower: {
         primaryGrossAnnualIncome: 72_000,
@@ -280,8 +280,8 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
   },
   {
     id: 'student-loc',
-    name: 'Student LOC (Medical)',
-    summary: 'Professional student line with a co-signer',
+    name: 'Student line of credit',
+    summary: 'Borrowing for school, with a family member co-signing.',
     input: {
       borrower: {
         primaryGrossAnnualIncome: 12_000,
@@ -320,8 +320,8 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
   },
   {
     id: 'vehicle-loan',
-    name: 'Used vehicle loan',
-    summary: 'Used auto financing scored on PTI, LTV, and vehicle age',
+    name: 'Financing a used car',
+    summary: 'A used car with a down payment, paid off over five years.',
     input: {
       borrower: {
         primaryGrossAnnualIncome: 68_000,

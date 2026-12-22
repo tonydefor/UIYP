@@ -1,10 +1,11 @@
+import { creditBand } from '../lib/plainLanguage'
 import {
   isNonRealEstateProduct,
   PROVINCE_OPTIONS,
   withProductClosingFeeDefaults,
 } from '../lib/underwriting/closingCostDefaults'
+import { createRentalProperty } from '../lib/underwriting/rental'
 import type {
-  EmploymentStatus,
   LineOfCreditSecurity,
   MortgagePurpose,
   ProvinceCode,
@@ -57,31 +58,62 @@ export function InputForm({ input, onChange }: InputFormProps) {
   return (
     <div className="space-y-6">
       <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
-        <h2 className="font-serif text-lg text-ink">Borrower</h2>
+        <h2 className="font-serif text-lg text-ink">2. Your income & credit</h2>
+        <p className="mt-1 text-sm text-muted">What you earn before tax, and what you already pay each month.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {borrower.employmentStatus === 'salaried' ? (
             <NumberField
               id="primary-income"
-              label="Primary gross annual income"
+              label="Your yearly income, before tax"
               prefix="$"
               step={1000}
               value={borrower.primaryGrossAnnualIncome}
               onChange={(primaryGrossAnnualIncome) => updateBorrower({ primaryGrossAnnualIncome })}
+              hint="Salary or wages for a year, before deductions."
             />
           ) : null}
           <NumberField
             id="co-income"
-            label="Co-borrower gross annual income"
+            label="Partner's yearly income, before tax"
             prefix="$"
             step={1000}
             value={borrower.coBorrowerGrossAnnualIncome}
             onChange={(coBorrowerGrossAnnualIncome) => updateBorrower({ coBorrowerGrossAnnualIncome })}
+            hint="Only if someone else is applying with you. Use 0 if it's just you."
           />
-          <SelectField<EmploymentStatus>
-            id="employment"
-            label="Employment status"
-            value={borrower.employmentStatus}
-            onChange={(employmentStatus) => {
+          <div>
+            <NumberField
+              id="credit"
+              label="Credit score"
+              step={1}
+              min={300}
+              value={borrower.creditScore}
+              onChange={(creditScore) => updateBorrower({ creditScore })}
+              hint="A number from your credit report, usually between 300 and 900."
+            />
+            <p className="mt-1 text-xs font-medium text-forest">
+              {creditBand(borrower.creditScore).label}
+              <span className="font-normal text-muted"> — {creditBand(borrower.creditScore).note}</span>
+            </p>
+          </div>
+          <NumberField
+            id="debts"
+            label="Your other monthly payments"
+            prefix="$"
+            step={25}
+            value={borrower.monthlyOtherDebts}
+            onChange={(monthlyOtherDebts) => updateBorrower({ monthlyOtherDebts })}
+            hint="Credit card minimums, car payments, student loans, and similar bills."
+          />
+        </div>
+        <label className="mt-4 flex items-start gap-2 rounded-lg border border-line bg-white p-3 text-sm">
+          <input
+            id="self-employed"
+            className="mt-1 accent-forest"
+            type="checkbox"
+            checked={borrower.employmentStatus === 'self_employed'}
+            onChange={(event) => {
+              const employmentStatus = event.target.checked ? 'self_employed' : 'salaried'
               if (
                 employmentStatus === 'self_employed' &&
                 input.selfEmployed.noaYear1Net <= 0 &&
@@ -101,29 +133,14 @@ export function InputForm({ input, onChange }: InputFormProps) {
               }
               updateBorrower({ employmentStatus })
             }}
-            options={[
-              { value: 'salaried', label: 'Salaried' },
-              { value: 'self_employed', label: 'Self-employed' },
-            ]}
           />
-          <NumberField
-            id="credit"
-            label="Credit score"
-            step={1}
-            min={300}
-            value={borrower.creditScore}
-            onChange={(creditScore) => updateBorrower({ creditScore })}
-          />
-          <NumberField
-            id="debts"
-            label="Other monthly debt payments"
-            prefix="$"
-            step={25}
-            value={borrower.monthlyOtherDebts}
-            onChange={(monthlyOtherDebts) => updateBorrower({ monthlyOtherDebts })}
-            hint="Car loans, cards, student loans, support payments."
-          />
-        </div>
+          <span>
+            <span className="font-medium">Self-employed?</span>
+            <span className="mt-0.5 block text-xs text-muted">
+              Use your income from Line 15000 of your last two CRA tax notices.
+            </span>
+          </span>
+        </label>
         <div className="mt-4 rounded-lg border border-line bg-white p-3">
           <label className="flex items-start gap-2 text-sm">
             <input
@@ -135,13 +152,18 @@ export function InputForm({ input, onChange }: InputFormProps) {
                 updateBorrower({ coSigner: { ...borrower.coSigner, enabled: event.target.checked } })
               }
             />
-            <span>Co-signer / Guarantor</span>
+            <span>
+              <span className="font-medium">Adding a co-signer?</span>
+              <span className="mt-0.5 block text-xs text-muted">
+                Someone who promises to help pay if you cannot. Their income and debts are counted too.
+              </span>
+            </span>
           </label>
           {borrower.coSigner.enabled ? (
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <NumberField
                 id="co-signer-income"
-                label="Co-signer gross annual income"
+                label="Co-signer's yearly income, before tax"
                 prefix="$"
                 step={1000}
                 value={borrower.coSigner.annualIncome}
@@ -161,7 +183,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
               />
               <NumberField
                 id="co-signer-housing"
-                label="Co-signer monthly housing cost"
+                label="Co-signer's monthly housing cost"
                 prefix="$"
                 step={25}
                 value={borrower.coSigner.monthlyHousingCost}
@@ -172,7 +194,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
               />
               <NumberField
                 id="co-signer-debts"
-                label="Co-signer monthly debt obligations"
+                label="Co-signer's other monthly payments"
                 prefix="$"
                 step={25}
                 value={borrower.coSigner.monthlyDebtObligations}
@@ -192,17 +214,51 @@ export function InputForm({ input, onChange }: InputFormProps) {
         />
       ) : null}
 
-      <RentalPortfolio
-        properties={input.rentalProperties}
-        method={input.rentalIncomeMethod}
-        onChange={(rentalProperties, rentalIncomeMethod) =>
-          onChange({ ...input, rentalProperties, rentalIncomeMethod })
-        }
-      />
+      <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            id="owns-rentals"
+            className="mt-1 accent-forest"
+            type="checkbox"
+            checked={input.rentalProperties.length > 0}
+            onChange={(event) => {
+              if (event.target.checked) {
+                onChange({
+                  ...input,
+                  rentalProperties:
+                    input.rentalProperties.length > 0 ? input.rentalProperties : [createRentalProperty(1)],
+                })
+                return
+              }
+              onChange({ ...input, rentalProperties: [] })
+            }}
+          />
+          <span>
+            <span className="font-medium">Own rental properties?</span>
+            <span className="mt-0.5 block text-xs text-muted">
+              Rent you collect can help, and the mortgages on those homes count as debt.
+            </span>
+          </span>
+        </label>
+        {input.rentalProperties.length > 0 ? (
+          <div className="mt-4">
+            <RentalPortfolio
+              properties={input.rentalProperties}
+              method={input.rentalIncomeMethod}
+              onChange={(rentalProperties, rentalIncomeMethod) =>
+                onChange({ ...input, rentalProperties, rentalIncomeMethod })
+              }
+            />
+          </div>
+        ) : null}
+      </section>
 
       {isNonRealEstateProduct(product) ? null : (
       <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
-        <h2 className="font-serif text-lg text-ink">Closing costs</h2>
+        <h2 className="font-serif text-lg text-ink">3. Loan & property details</h2>
+        <p className="mt-1 text-sm text-muted">Only the fields for this loan are shown.</p>
+        <h3 className="mt-4 text-sm font-medium">Cash needed on closing day</h3>
+        <p className="mt-1 text-sm text-muted">Down payment, land transfer tax, and legal or insurance fees.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <SelectField<ProvinceCode>
@@ -227,7 +283,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
                 checked={input.closingCosts.isToronto}
                 onChange={(event) => updateClosingCosts({ isToronto: event.target.checked })}
               />
-              <span>Toronto (municipal LTT)</span>
+              <span>The home is in Toronto (extra city land-transfer tax)</span>
             </label>
           ) : null}
           {product.product === 'mortgage' && product.purpose === 'purchase' ? (
@@ -239,7 +295,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
                 checked={input.closingCosts.isFirstTimeBuyer}
                 onChange={(event) => updateClosingCosts({ isFirstTimeBuyer: event.target.checked })}
               />
-              <span>First-time home buyer</span>
+              <span>First home I'm buying (possible tax rebate)</span>
             </label>
           ) : null}
           {product.product !== 'line_of_credit' || product.security === 'secured' ? (
@@ -248,8 +304,8 @@ export function InputForm({ input, onChange }: InputFormProps) {
                 id="legal-title"
                 label={
                   product.product === 'mortgage' && product.purpose === 'purchase'
-                    ? 'Legal and title estimate'
-                    : 'Legal, discharge, and appraisal estimate'
+                    ? 'Lawyer and title insurance estimate'
+                    : 'Lawyer, payout, and appraisal estimate'
                 }
                 prefix="$"
                 step={50}
@@ -259,7 +315,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
               {product.product === 'mortgage' && product.purpose === 'purchase' ? (
                 <NumberField
                   id="appraisal-inspection"
-                  label="Appraisal and inspection estimate"
+                  label="Home appraisal and inspection estimate"
                   prefix="$"
                   step={50}
                   value={input.closingCosts.appraisalAndInspection}
@@ -274,11 +330,12 @@ export function InputForm({ input, onChange }: InputFormProps) {
 
       {!isNonRealEstateProduct(product) ? (
         <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
-          <h2 className="font-serif text-lg text-ink">Property</h2>
+          <h3 className="text-sm font-medium text-ink">The home</h3>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <NumberField
               id="value"
-              label="Property value"
+              label="Home price or value"
+              hint="What you expect to pay, or what the home is worth today."
               prefix="$"
               step={5000}
               value={property.propertyValue}
@@ -286,7 +343,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
             />
             <NumberField
               id="tax"
-              label="Monthly property tax"
+              label="Property tax each month"
               prefix="$"
               step={10}
               value={property.monthlyPropertyTax}
@@ -294,7 +351,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
             />
             <NumberField
               id="heat"
-              label="Monthly heating"
+              label="Heating each month"
               prefix="$"
               step={10}
               value={property.monthlyHeating}
@@ -302,22 +359,25 @@ export function InputForm({ input, onChange }: InputFormProps) {
             />
             <NumberField
               id="condo"
-              label="Monthly condo fees"
+              label="Condo fees each month"
               prefix="$"
               step={10}
               value={property.monthlyCondoFees}
               onChange={(monthlyCondoFees) => updateProperty({ monthlyCondoFees })}
-              hint="GDS and TDS include 50% of condo fees."
+              hint="Leave at 0 if it is not a condo. Lenders usually count half of this fee."
             />
           </div>
         </section>
       ) : (
         <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
-          <h2 className="font-serif text-lg text-ink">Housing cost</h2>
+          <h2 className="font-serif text-lg text-ink">3. Loan & property details</h2>
+          <p className="mt-1 text-sm text-muted">Only the fields for this loan are shown.</p>
+          <h3 className="mt-4 text-sm font-medium text-ink">Where you live now</h3>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <NumberField
               id="occupancy"
-              label="Monthly rent or housing payment"
+              label="Rent or housing payment each month"
+              hint="What you pay to live somewhere today."
               prefix="$"
               step={25}
               value={property.monthlyOccupancyCost}
@@ -328,13 +388,13 @@ export function InputForm({ input, onChange }: InputFormProps) {
       )}
 
       <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
-        <h2 className="font-serif text-lg text-ink">Product details</h2>
+        <h3 className="text-sm font-medium text-ink">The loan itself</h3>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {product.product === 'mortgage' ? (
             <>
               <SelectField<MortgagePurpose>
                 id="purpose"
-                label="Mortgage purpose"
+                label="Are you buying or refinancing?"
                 value={product.purpose}
                 onChange={(purpose) => {
                   const nextProduct = {
@@ -352,14 +412,15 @@ export function InputForm({ input, onChange }: InputFormProps) {
                   })
                 }}
                 options={[
-                  { value: 'purchase', label: 'Purchase' },
-                  { value: 'refinance', label: 'Refinance' },
+                  { value: 'purchase', label: 'Buying a home' },
+                  { value: 'refinance', label: 'Refinancing a home I own' },
                 ]}
               />
               {product.purpose === 'purchase' ? (
                 <NumberField
                   id="down"
                   label="Down payment"
+                  hint="Cash you put in on day one. The mortgage covers the rest."
                   prefix="$"
                   step={1000}
                   value={product.downPayment}
@@ -377,7 +438,8 @@ export function InputForm({ input, onChange }: InputFormProps) {
               ) : (
                 <NumberField
                   id="refi-amount"
-                  label="Refinance amount"
+                  label="New mortgage amount"
+                  hint="How much you want the new mortgage to be."
                   prefix="$"
                   step={1000}
                   value={product.requestedAmount}
@@ -388,7 +450,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
               )}
               <NumberField
                 id="contract-rate"
-                label="Contract rate"
+                label="Interest rate you were quoted"
                 suffix="%"
                 step={0.01}
                 value={ratePercent(product.contractAnnualRate)}
@@ -398,7 +460,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
               />
               <NumberField
                 id="amort"
-                label="Amortization"
+                label="Years to pay it off"
                 suffix="years"
                 step={1}
                 min={5}
@@ -414,7 +476,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
             <>
               <NumberField
                 id="heloc-limit"
-                label="Requested HELOC limit"
+                label="How much you want available"
                 prefix="$"
                 step={1000}
                 value={product.requestedLimit}
@@ -424,7 +486,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
               />
               <NumberField
                 id="heloc-rate"
-                label="HELOC contract rate"
+                label="Interest rate on the line"
                 suffix="%"
                 step={0.01}
                 value={ratePercent(product.contractAnnualRate)}
@@ -457,7 +519,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
               />
               <NumberField
                 id="existing-amort"
-                label="Existing mortgage amortization"
+                label="Years left on that mortgage"
                 suffix="years"
                 step={1}
                 min={1}
@@ -473,7 +535,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
             <>
               <NumberField
                 id="loan-amount"
-                label="Loan amount"
+                label="How much you want to borrow"
                 prefix="$"
                 step={500}
                 value={product.loanAmount}
@@ -481,7 +543,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
               />
               <NumberField
                 id="loan-term"
-                label="Term"
+                label="Months to pay it off"
                 suffix="months"
                 step={1}
                 min={12}
@@ -490,7 +552,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
               />
               <NumberField
                 id="loan-rate"
-                label="Contract rate"
+                label="Interest rate you were quoted"
                 suffix="%"
                 step={0.01}
                 value={ratePercent(product.contractRate)}
@@ -505,7 +567,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
             <>
               <NumberField
                 id="student-limit"
-                label="Requested limit"
+                label="How much credit you want"
                 prefix="$"
                 step={1000}
                 value={product.requestedLimit}
@@ -513,7 +575,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
               />
               <SelectField<StudentProgramType>
                 id="program-type"
-                label="Program"
+                label="What you're studying"
                 value={product.programType}
                 onChange={(programType) => onChange({ ...input, product: { ...product, programType } })}
                 options={[
@@ -524,7 +586,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
               />
               <NumberField
                 id="student-rate"
-                label="Contract rate"
+                label="Interest rate you were quoted"
                 suffix="%"
                 step={0.01}
                 value={ratePercent(product.contractRate)}
@@ -539,7 +601,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
             <>
               <NumberField
                 id="vehicle-price"
-                label="Vehicle price"
+                label="Price of the vehicle"
                 prefix="$"
                 step={500}
                 value={product.vehiclePrice}
@@ -547,7 +609,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
               />
               <NumberField
                 id="vehicle-down"
-                label="Down payment or trade-in"
+                label="Cash down or trade-in value"
                 prefix="$"
                 step={250}
                 value={product.downPaymentOrTradeIn}
@@ -557,7 +619,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
               />
               <SelectField<VehicleCondition>
                 id="vehicle-condition"
-                label="Condition"
+                label="New or used"
                 value={product.vehicleCondition}
                 onChange={(vehicleCondition) =>
                   onChange({
@@ -576,7 +638,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
               />
               <NumberField
                 id="vehicle-age"
-                label="Vehicle age"
+                label="How old the vehicle is"
                 suffix="years"
                 step={1}
                 min={0}
@@ -585,7 +647,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
               />
               <NumberField
                 id="vehicle-term"
-                label="Term"
+                label="Months to pay it off"
                 suffix="months"
                 step={1}
                 min={36}
@@ -594,7 +656,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
               />
               <NumberField
                 id="vehicle-rate"
-                label="Contract rate"
+                label="Interest rate you were quoted"
                 suffix="%"
                 step={0.01}
                 value={ratePercent(product.contractRate)}
@@ -609,17 +671,17 @@ export function InputForm({ input, onChange }: InputFormProps) {
             <>
               <SelectField<LineOfCreditSecurity>
                 id="security"
-                label="Security"
+                label="Is your home backing this line?"
                 value={product.security}
                 onChange={(security) => onChange({ ...input, product: { ...product, security } })}
                 options={[
-                  { value: 'unsecured', label: 'Unsecured' },
-                  { value: 'secured', label: 'Secured against property' },
+                  { value: 'unsecured', label: 'No — just my income and credit' },
+                  { value: 'secured', label: 'Yes — tied to my home' },
                 ]}
               />
               <NumberField
                 id="loc-limit"
-                label="Requested limit"
+                label="How much credit you want"
                 prefix="$"
                 step={500}
                 value={product.requestedLimit}
@@ -629,7 +691,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
               />
               <NumberField
                 id="loc-rate"
-                label="Contract rate"
+                label="Interest rate you were quoted"
                 suffix="%"
                 step={0.01}
                 value={ratePercent(product.contractAnnualRate)}

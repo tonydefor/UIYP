@@ -13,15 +13,15 @@ export function SelfEmployedCard({ profile, onChange }: SelfEmployedCardProps) {
 
   return (
     <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
-      <h2 className="font-serif text-lg text-ink">Self-employed underwriting</h2>
+      <h2 className="font-serif text-lg text-ink">Self-employed / business owner</h2>
       <p className="mt-1 text-sm text-muted">
-        A-tier uses verified NOA income. B-tier can use the higher of that verified amount and stated or bank-statement
-        income. Add-backs are illustrative A-tier benchmark options.
+        Use your income from Line 15000 of your last two CRA tax notices. Major banks use that tax-return income.
+        Alternative lenders can sometimes use a higher figure you state from bank statements.
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <NumberField
           id="noa-year-1"
-          label="Year 1 NOA net income"
+          label="Older tax notice (Line 15000)"
           prefix="$"
           step={1000}
           value={profile.noaYear1Net}
@@ -30,7 +30,7 @@ export function SelfEmployedCard({ profile, onChange }: SelfEmployedCardProps) {
         />
         <NumberField
           id="noa-year-2"
-          label="Year 2 NOA net income"
+          label="Latest tax notice (Line 15000)"
           prefix="$"
           step={1000}
           value={profile.noaYear2Net}
@@ -39,7 +39,7 @@ export function SelfEmployedCard({ profile, onChange }: SelfEmployedCardProps) {
         />
         <NumberField
           id="cca-add-back"
-          label="CCA / depreciation add-back"
+          label="Depreciation you want added back"
           prefix="$"
           step={500}
           value={profile.addBacks.ccaDepreciation}
@@ -59,7 +59,7 @@ export function SelfEmployedCard({ profile, onChange }: SelfEmployedCardProps) {
         />
         <NumberField
           id="b-tier-stated"
-          label="B-tier stated / BFS income"
+          label="Income you can show from bank statements"
           prefix="$"
           step={1000}
           value={profile.bTierStatedIncome}

@@ -1,14 +1,19 @@
 import { useEffect, useMemo, useState } from 'react'
 import { buildApprovalConditions } from './lib/underwriting/approvalConditions'
 import { AmortizationMatrix } from './components/AmortizationMatrix'
+import { ApprovalConditionsCard } from './components/ApprovalConditionsCard'
 import { Assumptions } from './components/Assumptions'
+import { ClosingCostsPanel } from './components/ClosingCostsPanel'
 import { DataSourcesPanel } from './components/DataSourcesPanel'
 import { BrokerReport } from './components/BrokerReport'
 import { InputForm } from './components/InputForm'
+import { ProductPicker } from './components/ProductPicker'
 import { ResultsPanel } from './components/ResultsPanel'
 import { ScenarioBar } from './components/ScenarioBar'
 import { ScenarioComparison } from './components/ScenarioComparison'
+import { VerdictHero } from './components/VerdictHero'
 import { WhatIfExplorer } from './components/WhatIfExplorer'
+import { APP_DISCLAIMER, APP_SUBTITLE } from './lib/plainLanguage'
 import { defaultProduct } from './lib/underwriting/defaults'
 import { SAMPLE_PRESETS, DEFAULT_INPUT } from './lib/underwriting/presets'
 import { buildUnderwritingReport } from './lib/underwriting/report'
@@ -29,14 +34,7 @@ import { resolveCriteriaProvider } from './lib/underwriting/providers'
 import type { CriteriaOverrides } from './lib/underwriting/providers'
 import { applyWhatIf, EMPTY_WHAT_IF, tierUnlockLevers } from './lib/underwriting/whatIf'
 
-const PRODUCT_OPTIONS: { kind: ProductKind; label: string }[] = [
-  { kind: 'mortgage', label: 'Mortgage' },
-  { kind: 'heloc', label: 'HELOC' },
-  { kind: 'line_of_credit', label: 'Line of credit' },
-  { kind: 'unsecured_loan', label: 'Personal loan' },
-  { kind: 'student_loc', label: 'Student LOC' },
-  { kind: 'vehicle_loan', label: 'Vehicle loan' },
-]
+type WorkspaceTab = 'lenders' | 'documents' | 'whatif' | 'payments' | 'compare' | 'import'
 
 function downloadJson(filename: string, contents: string) {
   const blob = new Blob([contents], { type: 'application/json' })
@@ -59,6 +57,7 @@ export default function App() {
   const [brokerReportOpen, setBrokerReportOpen] = useState(false)
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const [generatedAt, setGeneratedAt] = useState(() => new Date().toISOString())
+  const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('lenders')
   const [criteriaOverrides, setCriteriaOverrides] = useState<CriteriaOverrides>({})
   const [checkedConditionIdsByProduct, setCheckedConditionIdsByProduct] = useState<
     Partial<Record<ProductKind, string[]>>
@@ -169,6 +168,7 @@ export default function App() {
       }
       return { ...current, creditScoreIncrease: lever.amount }
     })
+    setWorkspaceTab('whatif')
   }
 
   function saveScenario() {
@@ -224,105 +224,62 @@ export default function App() {
     )
   }
 
+  const housingLimit = criteriaProvider.getTierPolicy(input.product.product, 'A').maxGdsPct ?? 39
+  const debtLimit = criteriaProvider.getTierPolicy(input.product.product, 'A').maxTdsPct
+  const workspaceTabs: { id: WorkspaceTab; label: string }[] = [
+    { id: 'lenders', label: 'Lender Options' },
+    { id: 'documents', label: 'Documents Needed' },
+    { id: 'whatif', label: 'Test What-Ifs' },
+    { id: 'payments', label: input.product.product === 'mortgage' || input.product.product === 'heloc' ? 'Payment & Renewals' : 'Payments' },
+    { id: 'compare', label: 'Compare & Print' },
+    { id: 'import', label: 'Import / Rules' },
+  ]
+
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen overflow-x-clip">
       <header className="no-print border-b border-line bg-card">
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="text-xs uppercase tracking-[0.18em] text-forest">Canadian pre-qualification</p>
-            <h1 className="font-serif text-3xl text-ink">Underwriter in Your Pocket</h1>
-            <p className="mt-1 max-w-2xl text-sm text-muted">
-              Mortgage, HELOC, line-of-credit, personal loan, student LOC, and vehicle loan ratios using illustrative Canadian A/B/C benchmarks.
-            </p>
-          </div>
-          <p className="text-xs text-muted">Live calculation · No credit pull</p>
+        <div className="mx-auto max-w-7xl px-4 py-4">
+          <p className="text-xs uppercase tracking-[0.18em] text-forest">A plain-English estimate</p>
+          <h1 className="font-serif text-3xl text-ink">Underwriter in Your Pocket</h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted">{APP_SUBTITLE}</p>
         </div>
       </header>
 
       <div className="app-disclaimer no-print border-b border-amber/20 bg-amber-soft">
-        <p className="mx-auto max-w-7xl px-4 py-3 text-sm text-amber">
-          All criteria are illustrative public Canadian benchmark guidelines, not guaranteed lender approvals, and not
-          legal, tax, or licensed mortgage-broker advice. No credit pull or live bank connection occurs. Live bank
-          integrations are planned for a future phase.
-        </p>
+        <p className="mx-auto max-w-7xl px-4 py-3 text-sm text-amber">{APP_DISCLAIMER}</p>
       </div>
 
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6">
-        <section className="no-print rounded-xl border border-line bg-card p-4 shadow-sm">
-          <div className="space-y-3">
-            <div className="flex flex-wrap gap-2">
-              {PRODUCT_OPTIONS.map((option) => {
-                const selected = input.product.product === option.kind
-                return (
-                  <button
-                    key={option.kind}
-                    type="button"
-                    className={`rounded-full px-3 py-2 text-sm ${
-                      selected ? 'bg-forest text-white' : 'border border-line bg-white text-ink'
-                    }`}
-                    onClick={() => switchProduct(option.kind)}
-                  >
-                    {option.label}
-                    {option.kind === 'mortgage' && input.product.product === 'mortgage'
-                      ? ` · ${input.product.purpose === 'purchase' ? 'Purchase' : 'Refinance'}`
-                      : ''}
-                  </button>
+        <div className="no-print grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-6">
+            <ProductPicker
+              product={input.product}
+              activePreset={activePreset}
+              onSwitchProduct={switchProduct}
+              onApplyPreset={applyPreset}
+            />
+            <InputForm
+              input={input}
+              onChange={(next) => {
+                setActivePreset('')
+                setInput(next)
+                setScenarioName((current) =>
+                  current === defaultScenarioName(input, presetName) ? defaultScenarioName(next) : current,
                 )
-              })}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {SAMPLE_PRESETS.map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  title={preset.summary}
-                  className={`rounded-md border px-3 py-2 text-left text-sm ${
-                    activePreset === preset.id ? 'border-forest bg-forest-soft' : 'border-line bg-white'
-                  }`}
-                  onClick={() => applyPreset(preset.id)}
-                >
-                  {preset.name}
-                </button>
-              ))}
-            </div>
+                resetWhatIf()
+              }}
+            />
           </div>
-        </section>
-
-        <div className="no-print">
-          <DataSourcesPanel
-            input={input}
-            overrides={criteriaOverrides}
-            provider={criteriaProvider}
-            onOverridesChange={setCriteriaOverrides}
-            onApplyImport={(next) => {
-              setActivePreset('')
-              setInput(next)
-              setScenarioName(defaultScenarioName(next))
-              resetWhatIf()
-            }}
-          />
+          <div className="min-w-0">
+            <VerdictHero
+              report={report}
+              levers={levers}
+              housingLimit={housingLimit}
+              debtLimit={debtLimit}
+              onApplyLever={applyLever}
+            />
+          </div>
         </div>
-
-        <ScenarioBar
-          name={scenarioName}
-          saved={savedScenarios}
-          compareOpen={compareOpen}
-          includeLive={includeLive}
-          canCompare={canCompare}
-          onNameChange={setScenarioName}
-          onSave={saveScenario}
-          onLoad={loadScenario}
-          onDelete={deleteScenario}
-          onToggleCompare={() => setCompareOpen((open) => !open)}
-          onToggleLive={setIncludeLive}
-          onOpenReport={openBrokerReport}
-        />
-
-        {compareOpen ? (
-          <div className="no-print">
-            <ScenarioComparison comparison={comparison} />
-          </div>
-        ) : null}
 
         <BrokerReport
           name={scenarioName || defaultScenarioName(input, presetName)}
@@ -343,61 +300,116 @@ export default function App() {
           onClose={() => setBrokerReportOpen(false)}
         />
 
-        <div className="no-print grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-          <InputForm
-            input={input}
-            onChange={(next) => {
-              setActivePreset('')
-              setInput(next)
-              setScenarioName((current) =>
-                current === defaultScenarioName(input, presetName) ? defaultScenarioName(next) : current,
-              )
-              resetWhatIf()
-            }}
-          />
-          <ResultsPanel
-            report={report}
-            conditions={approvalConditions}
-            checkedConditionIds={checkedConditionIds}
-            onToggleCondition={toggleCondition}
-            onCheckAllConditions={checkAllConditions}
-            onResetConditions={resetConditions}
-            aGdsMax={criteriaProvider.getTierPolicy(input.product.product, 'A').maxGdsPct ?? 39}
-            bGdsMax={criteriaProvider.getTierPolicy(input.product.product, 'B').maxGdsPct ?? 50}
-            aTdsMax={criteriaProvider.getTierPolicy(input.product.product, 'A').maxTdsPct}
-            bTdsMax={criteriaProvider.getTierPolicy(input.product.product, 'B').maxTdsPct}
-          />
-        </div>
-
-        {input.product.product === 'mortgage' ? (
-          <div className="no-print">
-            <AmortizationMatrix
-              key={
-                input.product.product === 'mortgage'
-                  ? `${input.product.purpose}-${input.product.contractAnnualRate}`
-                  : 'mortgage-matrix'
-              }
-              input={input}
-            />
+        <section id="workspace" className="no-print min-w-0">
+          <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="More tools">
+            {workspaceTabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={workspaceTab === tab.id}
+                className={`shrink-0 rounded-full px-3 py-2 text-sm ${
+                  workspaceTab === tab.id ? 'bg-forest text-white' : 'border border-line bg-white'
+                }`}
+                onClick={() => setWorkspaceTab(tab.id)}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
-        ) : null}
 
-        <div className="no-print">
-          <WhatIfExplorer
-            before={report}
-            after={whatIfReport}
-            adjustments={adjustments}
-            levers={levers}
-            onChange={setAdjustments}
-            onApplyLever={applyLever}
-            onApplyToProfile={() => {
-              setInput(whatIfInput)
-              setActivePreset('')
-              resetWhatIf()
-            }}
-            onReset={resetWhatIf}
-          />
-        </div>
+          <div className="mt-4 min-w-0" role="tabpanel">
+            {workspaceTab === 'lenders' ? (
+              <ResultsPanel
+                report={report}
+                aGdsMax={housingLimit}
+                bGdsMax={criteriaProvider.getTierPolicy(input.product.product, 'B').maxGdsPct ?? 50}
+                aTdsMax={debtLimit}
+                bTdsMax={criteriaProvider.getTierPolicy(input.product.product, 'B').maxTdsPct}
+              />
+            ) : null}
+            {workspaceTab === 'documents' ? (
+              <ApprovalConditionsCard
+                conditions={approvalConditions}
+                checkedIds={checkedConditionIds}
+                idPrefix="results"
+                onToggle={toggleCondition}
+                onCheckAll={checkAllConditions}
+                onReset={resetConditions}
+              />
+            ) : null}
+            {workspaceTab === 'whatif' ? (
+              <WhatIfExplorer
+                before={report}
+                after={whatIfReport}
+                adjustments={adjustments}
+                levers={levers}
+                onChange={setAdjustments}
+                onApplyLever={applyLever}
+                onApplyToProfile={() => {
+                  setInput(whatIfInput)
+                  setActivePreset('')
+                  resetWhatIf()
+                }}
+                onReset={resetWhatIf}
+              />
+            ) : null}
+            {workspaceTab === 'payments' ? (
+              <div className="space-y-6">
+                {input.product.product === 'mortgage' ? (
+                  <AmortizationMatrix
+                    key={`${input.product.purpose}-${input.product.contractAnnualRate}`}
+                    input={input}
+                  />
+                ) : (
+                  <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
+                    <h2 className="font-serif text-lg">Your payment</h2>
+                    <p className="mt-2 text-sm text-muted">
+                      The monthly amount in the result above is the payment for this loan. A full renewal comparison is
+                      for mortgages, where the rate can change when the term ends.
+                    </p>
+                  </section>
+                )}
+                {input.product.product === 'mortgage' || input.product.product === 'heloc' ? (
+                  <ClosingCostsPanel report={report} />
+                ) : null}
+              </div>
+            ) : null}
+            {workspaceTab === 'compare' ? (
+              <div className="space-y-6">
+                <ScenarioBar
+                  name={scenarioName}
+                  saved={savedScenarios}
+                  compareOpen={compareOpen}
+                  includeLive={includeLive}
+                  canCompare={canCompare}
+                  onNameChange={setScenarioName}
+                  onSave={saveScenario}
+                  onLoad={loadScenario}
+                  onDelete={deleteScenario}
+                  onToggleCompare={() => setCompareOpen((open) => !open)}
+                  onToggleLive={setIncludeLive}
+                  onOpenReport={openBrokerReport}
+                />
+                {compareOpen ? <ScenarioComparison comparison={comparison} /> : null}
+              </div>
+            ) : null}
+            {workspaceTab === 'import' ? (
+              <DataSourcesPanel
+                input={input}
+                overrides={criteriaOverrides}
+                provider={criteriaProvider}
+                onOverridesChange={setCriteriaOverrides}
+                onApplyImport={(next) => {
+                  setActivePreset('')
+                  setInput(next)
+                  setScenarioName(defaultScenarioName(next))
+                  resetWhatIf()
+                }}
+              />
+            ) : null}
+          </div>
+        </section>
 
         <div className="no-print">
           <Assumptions />
@@ -405,11 +417,7 @@ export default function App() {
       </main>
 
       <footer className="no-print border-t border-line bg-card">
-        <p className="mx-auto max-w-7xl px-4 py-4 text-xs leading-5 text-muted">
-          Underwriter in Your Pocket uses illustrative public Canadian benchmark guidelines only. Results are not
-          guaranteed lender approvals and are not legal, tax, or licensed mortgage-broker advice. No credit pull or live
-          bank connection occurs in this version.
-        </p>
+        <p className="mx-auto max-w-7xl px-4 py-4 text-xs leading-5 text-muted">{APP_DISCLAIMER}</p>
       </footer>
     </div>
   )

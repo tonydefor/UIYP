@@ -1,4 +1,4 @@
-import type { ApprovalCondition } from '../lib/underwriting/approvalConditions'
+import { criterionPlainLabel, fitPlainLabel, plainCriterionTitle, TIER_PLAIN } from '../lib/plainLanguage'
 import {
   formatCad,
   formatCadExact,
@@ -7,15 +7,13 @@ import {
 } from '../lib/underwriting/format'
 import { isConsumerProduct } from '../lib/underwriting/consumerCredit'
 import type { CriterionStatus, FitStatus, UnderwritingReport } from '../lib/underwriting/types'
-import { ApprovalConditionsCard } from './ApprovalConditionsCard'
 import { BorrowingPowerStrip } from './BorrowingPowerStrip'
-import { ClosingCostsPanel } from './ClosingCostsPanel'
 
 const FIT_LABEL: Record<FitStatus, string> = {
-  strong_fit: 'Strong fit',
-  borderline: 'Borderline',
-  unlikely: 'Unlikely',
-  not_applicable: 'Not applicable',
+  strong_fit: fitPlainLabel('strong_fit'),
+  borderline: fitPlainLabel('borderline'),
+  unlikely: fitPlainLabel('unlikely'),
+  not_applicable: fitPlainLabel('not_applicable'),
 }
 
 const FIT_CLASS: Record<FitStatus, string> = {
@@ -75,22 +73,12 @@ function RatioMeter({
 
 export function ResultsPanel({
   report,
-  conditions,
-  checkedConditionIds,
-  onToggleCondition,
-  onCheckAllConditions,
-  onResetConditions,
   aGdsMax = 39,
   bGdsMax = 50,
   aTdsMax = 44,
   bTdsMax = 50,
 }: {
   report: UnderwritingReport
-  conditions: readonly ApprovalCondition[]
-  checkedConditionIds: readonly string[]
-  onToggleCondition: (id: string) => void
-  onCheckAllConditions: () => void
-  onResetConditions: () => void
   aGdsMax?: number
   bGdsMax?: number
   aTdsMax?: number
@@ -109,8 +97,12 @@ export function ResultsPanel({
         </div>
       ) : null}
 
-      <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
-        <h2 className="font-serif text-lg">Stress test and payments</h2>
+      <details className="rounded-xl border border-line bg-card p-4 shadow-sm">
+        <summary className="cursor-pointer font-serif text-lg">See the underwriting math</summary>
+        <h3 className="mt-4 font-medium">Safety-buffer test rate</h3>
+        <p className="mt-1 text-sm text-muted">
+          Canadian banks check if you could still afford payments if rates rose by 2%, or at least 5.25%.
+        </p>
         <dl className="mt-4 grid gap-3 sm:grid-cols-2">
           <div>
             <dt className="text-xs uppercase tracking-wide text-muted">Contract rate</dt>
@@ -118,7 +110,7 @@ export function ResultsPanel({
           </div>
           <div>
             <dt className="text-xs uppercase tracking-wide text-muted">
-              {isConsumerProduct(product) ? 'Qualifying rate' : 'OSFI qualifying rate'}
+              {isConsumerProduct(product) ? 'Rate used to test the payment' : 'Safety-buffer test rate'}
             </dt>
             <dd className="tabular text-lg">{formatRate(stressTest.qualifyingAnnualRate)}</dd>
           </div>
@@ -136,8 +128,8 @@ export function ResultsPanel({
             ? product.product === 'student_loc'
               ? 'Student LOC qualifying payment is 3% of the requested limit. The contract payment shown is the in-school interest-only amount.'
               : 'Installment payments use monthly compounding: monthly rate = annual rate / 12.'
-            : `Qualifying rate = max(5.25%, contract rate + 2.00%).${
-                stressTest.floorApplied ? ' The 5.25% floor is binding on this file.' : ' Contract + 2.00% is above the floor.'
+            : `The test rate is the higher of 5.25% and your rate plus 2%.${
+                stressTest.floorApplied ? ' The 5.25% floor is the one being used.' : ' Your rate plus 2% is higher, so that is the test.'
               }`}
           {product.product === 'heloc'
             ? ' HELOC contract payment is shown as interest-only. The qualifying payment is an illustrative 25-year amortization at the OSFI rate.'
@@ -150,16 +142,6 @@ export function ResultsPanel({
             : null}
         </p>
         <p className="mt-2 text-sm text-muted">{report.employmentNote}</p>
-      </section>
-
-      <ApprovalConditionsCard
-        conditions={conditions}
-        checkedIds={checkedConditionIds}
-        idPrefix="results"
-        onToggle={onToggleCondition}
-        onCheckAll={onCheckAllConditions}
-        onReset={onResetConditions}
-      />
 
       {report.consumerCredit ? (
         <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
@@ -218,7 +200,7 @@ export function ResultsPanel({
       ) : null}
 
       <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
-        <h2 className="font-serif text-lg">Qualifying income</h2>
+        <h3 className="mt-6 font-medium">Income used in the estimate</h3>
         <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
           {report.incomeBreakdown.selfEmployed ? (
             <>
@@ -293,10 +275,13 @@ export function ResultsPanel({
       </section>
 
       <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
-        <h2 className="font-serif text-lg">GDS and TDS</h2>
+        <h3 className="mt-6 font-medium">Housing share and total debt share</h3>
+        <p className="mt-1 text-sm text-muted">
+          Housing share is often called GDS. Total debt share is often called TDS.
+        </p>
         <div className="mt-4 space-y-4">
-          <RatioMeter label="A-tier Gross Debt Service (GDS)" value={ratios.gdsPercent} aMarker={aGdsMax} bMarker={bGdsMax} />
-          <RatioMeter label="A-tier Total Debt Service (TDS)" value={ratios.tdsPercent} aMarker={aTdsMax} bMarker={bTdsMax} />
+          <RatioMeter label="Housing share for major banks" value={ratios.gdsPercent} aMarker={aGdsMax} bMarker={bGdsMax} />
+          <RatioMeter label="Total debt share for major banks" value={ratios.tdsPercent} aMarker={aTdsMax} bMarker={bTdsMax} />
         </div>
         <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
           <div>
@@ -339,7 +324,8 @@ export function ResultsPanel({
       </section>
 
       <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
-        <h2 className="font-serif text-lg">LTV and equity</h2>
+        <h3 className="mt-6 font-medium">Loan size vs. home value</h3>
+        <p className="mt-1 text-sm text-muted">Lenders call this LTV. It is the loan divided by the home's value.</p>
         <dl className="mt-4 grid gap-3 sm:grid-cols-2">
           <div>
             <dt className="text-xs uppercase tracking-wide text-muted">LTV</dt>
@@ -384,33 +370,40 @@ export function ResultsPanel({
         ) : null}
       </section>
 
-      <ClosingCostsPanel report={report} />
+      </details>
 
       <BorrowingPowerStrip powers={report.borrowingPower} />
 
       <section>
-        <h2 className="mb-3 font-serif text-lg">A / B / C lender tiers</h2>
+        <h2 className="mb-3 font-serif text-lg">Who might say yes</h2>
+        <p className="mb-3 text-sm text-muted">Each card uses the same rules as before. The short label is the industry name.</p>
         <div className="grid gap-4 xl:grid-cols-3">
           {tiers.map((tier) => (
             <article key={tier.tier} className="rounded-xl border border-line bg-card p-4 shadow-sm">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs uppercase tracking-wide text-muted">Tier {tier.tier}</p>
-                  <h3 className="font-medium">{tier.name}</h3>
+                  <p className="text-xs uppercase tracking-wide text-muted">{TIER_PLAIN[tier.tier].pill}</p>
+                  <h3 className="font-medium">{TIER_PLAIN[tier.tier].name}</h3>
+                  <p className="text-xs text-muted">{TIER_PLAIN[tier.tier].note}</p>
                 </div>
                 <span className={`whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium ${FIT_CLASS[tier.fit]}`}>
                   {FIT_LABEL[tier.fit]}
                 </span>
               </div>
               <p className="tabular mt-3 text-2xl">{tier.score}</p>
-              <p className="text-xs text-muted">Illustrative score out of 100</p>
+              <p className="text-xs text-muted">A 0–100 guide for this estimate, not your credit score</p>
               <ul className="mt-4 space-y-2">
                 {tier.criteria.map((item) => (
                   <li key={item.id} className="border-t border-line pt-2 text-sm">
                     <div className="flex items-start justify-between gap-2">
-                      <span>{item.label}</span>
-                      <span className={`font-medium capitalize ${CRITERION_CLASS[item.status]}`}>
-                        {item.status.replace('_', ' ')}
+                      <span>
+                        {plainCriterionTitle(item.label)}
+                        {plainCriterionTitle(item.label) !== item.label ? (
+                          <span className="ml-2 text-xs font-normal text-muted">{item.label}</span>
+                        ) : null}
+                      </span>
+                      <span className={`shrink-0 font-medium ${CRITERION_CLASS[item.status]}`}>
+                        {criterionPlainLabel(item.status)}
                       </span>
                     </div>
                     <p className="text-xs text-muted">

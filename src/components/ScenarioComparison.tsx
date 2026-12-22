@@ -67,8 +67,8 @@ export function ScenarioComparison({ comparison }: { comparison: ScenarioCompari
   if (comparison.entries.length < 2) {
     return (
       <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
-        <h2 className="font-serif text-lg">Scenario comparison</h2>
-        <p className="mt-2 text-sm text-muted">Save at least two scenarios, or compare one saved scenario with the live file.</p>
+        <h2 className="font-serif text-lg">Side-by-side comparison</h2>
+        <p className="mt-2 text-sm text-muted">Save at least one version, then compare it with what is on screen now.</p>
       </section>
     )
   }
@@ -206,9 +206,9 @@ export function ScenarioComparison({ comparison }: { comparison: ScenarioCompari
 
   return (
     <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
-      <h2 className="font-serif text-lg">Scenario comparison</h2>
+      <h2 className="font-serif text-lg">Side-by-side comparison</h2>
       <p className="mt-1 text-sm text-muted">
-        Scenario 1 is the baseline. Deltas show the change from that baseline.
+        The first column is the starting point. The other columns show what changed.
       </p>
       <div className="mt-4 overflow-x-auto">
         <table className="min-w-full border-collapse text-left">

@@ -1,3 +1,4 @@
+import { plainLeverPhrase, TIER_PLAIN } from '../lib/plainLanguage'
 import { formatCad, formatPercent } from '../lib/underwriting/format'
 import type {
   FitStatus,
@@ -83,9 +84,9 @@ export function WhatIfExplorer({
     <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 className="font-serif text-lg">What-if tier-unlock explorer</h2>
+          <h2 className="font-serif text-lg">Test ways to improve your result</h2>
           <p className="mt-1 text-sm text-muted">
-            Exact illustrative levers and sliders. Changes stay in this explorer until you apply them to the profile.
+            Move the sliders to see what would change. Nothing is saved until you apply it to your numbers.
           </p>
         </div>
         <div className="flex gap-2">
@@ -117,7 +118,7 @@ export function WhatIfExplorer({
               onClick={() => onApplyLever(lever)}
               disabled={lever.amount <= 0}
             >
-              {lever.label}
+              {plainLeverPhrase(lever)}
             </button>
           ))}
         </div>
@@ -128,7 +129,7 @@ export function WhatIfExplorer({
       <div className="mt-5 grid gap-4 md:grid-cols-2">
         <SliderField
           id="whatif-debt"
-          label="Reduce monthly debt"
+          label="Pay down other monthly bills"
           value={adjustments.monthlyDebtReduction}
           max={before.input.borrower.monthlyOtherDebts}
           step={1}
@@ -140,10 +141,10 @@ export function WhatIfExplorer({
             id="whatif-down"
             label={
               product.product === 'vehicle_loan'
-                ? 'Add down payment or trade-in'
+                ? 'Add cash down or trade-in'
                 : product.product === 'mortgage' && product.purpose === 'refinance'
-                  ? 'Add equity / reduce refinance'
-                  : 'Add down payment'
+                  ? 'Borrow less on the refinance'
+                  : 'Add to your down payment'
             }
             value={adjustments.extraDownPayment}
             max={
@@ -162,7 +163,7 @@ export function WhatIfExplorer({
         ) : null}
         <SliderField
           id="whatif-income"
-          label="Increase annual income"
+          label="Add yearly income"
           value={adjustments.annualIncomeIncrease}
           max={200_000}
           step={1}
@@ -171,7 +172,7 @@ export function WhatIfExplorer({
         />
         <SliderField
           id="whatif-credit"
-          label="Improve credit score"
+          label="Raise your credit score"
           value={adjustments.creditScoreIncrease}
           max={Math.max(0, 900 - before.input.borrower.creditScore)}
           step={1}
@@ -187,30 +188,30 @@ export function WhatIfExplorer({
           <span>After</span>
         </div>
         {[
-          ['GDS', formatPercent(before.ratios.gdsPercent), formatPercent(after.ratios.gdsPercent)],
-          ['TDS', formatPercent(before.ratios.tdsPercent), formatPercent(after.ratios.tdsPercent)],
+          ['Housing share', formatPercent(before.ratios.gdsPercent), formatPercent(after.ratios.gdsPercent)],
+          ['Total debt share', formatPercent(before.ratios.tdsPercent), formatPercent(after.ratios.tdsPercent)],
           [
-            'LTV',
+            'Loan vs home value',
             before.equity.combinedLtvPercent === null ? '—' : formatPercent(before.equity.combinedLtvPercent),
             after.equity.combinedLtvPercent === null ? '—' : formatPercent(after.equity.combinedLtvPercent),
           ],
           [
-            'A-tier max borrowing',
+            'Major-bank borrowing room',
             formatCad(before.borrowingPower[0]?.maxBorrowingAmount ?? 0),
             formatCad(after.borrowingPower[0]?.maxBorrowingAmount ?? 0),
           ],
           [
-            'CMHC PST',
+            'Insurance tax due at closing',
             formatCad(before.closingCosts.cmhcPstAmount),
             formatCad(after.closingCosts.cmhcPstAmount),
           ],
           [
-            'Cash to close',
+            'Cash needed on closing day',
             formatCad(before.closingCosts.totalCashToClose),
             formatCad(after.closingCosts.totalCashToClose),
           ],
           ...before.tiers.map((tier, index) => [
-            `${tier.tier}-tier status`,
+            TIER_PLAIN[tier.tier].name,
             FIT_LABEL[tier.fit],
             FIT_LABEL[after.tiers[index].fit],
           ]),

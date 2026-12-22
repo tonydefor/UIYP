@@ -62,9 +62,10 @@ export function AmortizationMatrix({ input }: AmortizationMatrixProps) {
     <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 className="font-serif text-lg">Amortization, rate-term and renewal shock</h2>
+          <h2 className="font-serif text-lg">Compare payment options and future renewals</h2>
           <p className="mt-1 text-sm text-muted">
-            Illustrative 3-year and 5-year terms across 25-year and 30-year amortizations. These are not live bank quotes.
+            See how the payment changes if you take longer to pay the mortgage off, or if the rate is higher when it renews.
+            These are examples, not bank quotes.
           </p>
         </div>
         <button
@@ -163,7 +164,7 @@ export function AmortizationMatrix({ input }: AmortizationMatrixProps) {
       ) : null}
 
       <div className="mt-5 border-t border-line pt-4">
-        <h3 className="font-serif text-lg">Renewal payment shock</h3>
+        <h3 className="font-serif text-lg">What the payment could become at renewal</h3>
         <p className="mt-1 text-sm text-muted">
           {selected.config.label} · {selected.amortizationYears}-year amortization. Balance at renewal{' '}
           {formatCadExact(shock.balanceAtRenewal)}. Remaining amortization {shock.remainingAmortizationYears} years.

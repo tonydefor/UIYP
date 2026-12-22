@@ -1,29 +1,31 @@
+import { TIER_PLAIN } from '../lib/plainLanguage'
 import { formatCad } from '../lib/underwriting/format'
 import type { TierBorrowingPower } from '../lib/underwriting/types'
 
 const CONSTRAINT_LABEL: Record<TierBorrowingPower['bindingConstraint'], string> = {
-  gds: 'GDS',
-  tds: 'TDS',
-  ltv: 'LTV',
+  gds: 'Housing share of income',
+  tds: 'Total debt share of income',
+  ltv: 'Loan size vs. home value',
   down_payment: 'Down payment',
   credit_score: 'Credit score',
-  loan_cap: 'Loan cap',
-  pti: 'Payment-to-income',
-  vehicle_age: 'Vehicle age',
-  not_applicable: 'Not applicable',
+  loan_cap: 'The program cap',
+  pti: 'Payment compared with income',
+  vehicle_age: 'Age of the vehicle',
+  not_applicable: 'Not used here',
 }
 
 export function BorrowingPowerStrip({ powers }: { powers: TierBorrowingPower[] }) {
   return (
     <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
-      <h2 className="font-serif text-lg">Max borrowing power</h2>
+      <h2 className="font-serif text-lg">How much each lender type might allow</h2>
       <p className="mt-1 text-sm text-muted">
-        Illustrative benchmark estimates for A, B, and C tiers. These are not lender approvals.
+        These are guideline estimates, not a promise from a bank.
       </p>
       <div className="mt-4 grid gap-3 md:grid-cols-3">
         {powers.map((power) => (
           <article key={power.tier} className="rounded-lg border border-line bg-white p-3">
-            <p className="text-xs uppercase tracking-wide text-muted">Tier {power.tier}</p>
+            <p className="text-xs uppercase tracking-wide text-muted">{TIER_PLAIN[power.tier].pill}</p>
+            <p className="text-sm font-medium">{TIER_PLAIN[power.tier].name}</p>
             {power.applicable ? (
               <>
                 <p className="tabular mt-2 text-2xl">{formatCad(power.maxBorrowingAmount)}</p>
@@ -32,12 +34,12 @@ export function BorrowingPowerStrip({ powers }: { powers: TierBorrowingPower[] }
                   <p className="tabular mt-2 text-sm">Max price {formatCad(power.maxPurchasePrice)}</p>
                 ) : null}
                 <p className="mt-2 text-sm">
-                  Binding constraint: <span className="font-medium">{CONSTRAINT_LABEL[power.bindingConstraint]}</span>
+                  What limits it: <span className="font-medium">{CONSTRAINT_LABEL[power.bindingConstraint]}</span>
                 </p>
                 <p className="mt-1 text-xs text-muted">{power.reason}</p>
                 {!power.eligible ? (
                   <p className="mt-2 text-xs text-amber">
-                    Not eligible for {power.tier === 'A' ? 'an' : 'a'} {power.tier}-tier strong fit on this file.
+                    Not a strong match for {TIER_PLAIN[power.tier].name.toLowerCase()} on these numbers.
                   </p>
                 ) : null}
               </>

@@ -1,8 +1,18 @@
 import {
   APPROVAL_CONDITIONS_DISCLAIMER,
-  CONDITION_CATEGORY_LABEL,
   type ApprovalCondition,
+  type ConditionCategory,
 } from '../lib/underwriting/approvalConditions'
+
+const CATEGORY_PLAIN: Record<ConditionCategory, string> = {
+  income: 'Income',
+  property_collateral: 'The home or asset',
+  down_payment_funds: 'Cash you need',
+  credit_debt: 'Credit and debts',
+  identity_compliance: 'Your ID',
+  co_signer: 'Co-signer',
+  education: 'School',
+}
 
 type ApprovalConditionsCardProps = {
   conditions: readonly ApprovalCondition[]
@@ -30,12 +40,15 @@ export function ApprovalConditionsCard({
     <section id={`${idPrefix}-conditions-of-approval`} className="rounded-xl border border-line bg-card p-4 shadow-sm">
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-serif text-lg">Conditions of Approval</h2>
+          <h2 className="font-serif text-lg">Documents you'll likely need</h2>
           <p className="shrink-0 whitespace-nowrap rounded-full bg-forest-soft px-3 py-1 text-sm font-medium text-forest">
-            {checkedCount} of {total} conditions checked
+            {checkedCount} of {total} documents checked
           </p>
         </div>
-        <p className="text-sm leading-5 text-muted">{APPROVAL_CONDITIONS_DISCLAIMER}</p>
+        <p className="text-sm leading-5 text-muted">
+          The names below are the ones lenders ask for. Each line says what that document is.
+        </p>
+        <p className="text-xs leading-5 text-muted">{APPROVAL_CONDITIONS_DISCLAIMER}</p>
       </div>
 
       <div
@@ -44,7 +57,7 @@ export function ApprovalConditionsCard({
         aria-valuemin={0}
         aria-valuemax={total}
         aria-valuenow={checkedCount}
-        aria-label={`${checkedCount} of ${total} conditions checked`}
+        aria-label={`${checkedCount} of ${total} documents checked`}
       >
         <div className="h-2 rounded-full bg-forest" style={{ width: `${progress}%` }} />
       </div>
@@ -81,7 +94,7 @@ export function ApprovalConditionsCard({
                     ) : null}
                   </span>
                   <span className="mt-1 block text-xs uppercase tracking-wide text-muted">
-                    {CONDITION_CATEGORY_LABEL[item.category]}
+                    {CATEGORY_PLAIN[item.category]}
                   </span>
                   <span className="mt-1 block text-sm leading-5 text-muted">{item.detail}</span>
                 </span>

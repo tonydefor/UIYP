@@ -21,7 +21,7 @@ export function ClosingCostsPanel({ report }: { report: UnderwritingReport }) {
   if (!costs.applicable) {
     return (
       <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
-        <h2 className="font-serif text-lg">Closing costs and cash to close</h2>
+        <h2 className="font-serif text-lg">Cash needed on closing day</h2>
         <p className="mt-3 text-sm text-muted">{costs.note}</p>
       </section>
     )
@@ -29,14 +29,14 @@ export function ClosingCostsPanel({ report }: { report: UnderwritingReport }) {
 
   return (
     <section className="rounded-xl border border-line bg-card p-4 shadow-sm">
-      <h2 className="font-serif text-lg">Closing costs and cash to close</h2>
+      <h2 className="font-serif text-lg">Cash needed on closing day</h2>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <div>
-          <p className="text-xs uppercase tracking-wide text-muted">Total cash to close</p>
+          <p className="text-xs uppercase tracking-wide text-muted">Cash you need that day</p>
           <p className="tabular text-2xl">{formatCadExact(costs.totalCashToClose)}</p>
         </div>
         <div>
-          <p className="text-xs uppercase tracking-wide text-muted">Closing costs subtotal</p>
+          <p className="text-xs uppercase tracking-wide text-muted">Fees besides the down payment</p>
           <p className="tabular text-2xl">{formatCadExact(costs.totalClosingCosts)}</p>
         </div>
       </div>
