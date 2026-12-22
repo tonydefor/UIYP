@@ -1,6 +1,7 @@
 import type { ApprovalCondition } from '../lib/underwriting/approvalConditions'
 import { BROKER_SUMMARY_DISCLAIMER, formatGeneratedAt, productLabel } from '../lib/underwriting/scenarios'
 import { formatCad, formatCadExact, formatPercent, formatRate } from '../lib/underwriting/format'
+import { formatPersonalDetailsLines } from '../lib/underwriting/personalDetails'
 import type { FitStatus, UnderwritingReport } from '../lib/underwriting/types'
 import { ApprovalConditionsCard } from './ApprovalConditionsCard'
 import { TermLabel } from './TermTooltip'
@@ -108,6 +109,9 @@ export function BrokerReport({
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <section>
           <h3 className="font-serif text-lg">Borrower profile</h3>
+          {formatPersonalDetailsLines(input.personal).map((line) => (
+            <Row key={line.label} label={line.label} value={line.value} />
+          ))}
           <Row label="Employment" value={input.borrower.employmentStatus === 'self_employed' ? 'Self-employed' : 'Salaried'} />
           <Row label="Primary credit score" value={String(Math.round(input.borrower.creditScore))} />
           <Row label="Effective credit score" value={String(Math.round(report.incomeBreakdown.effectiveCreditScore))} />

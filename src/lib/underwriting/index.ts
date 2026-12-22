@@ -1,4 +1,5 @@
 export type {
+  BorrowerPersonalDetails,
   BorrowerProfile,
   CoSignerProfile,
   CriterionResult,
@@ -8,6 +9,7 @@ export type {
   FitStatus,
   HelocRequest,
   LenderTierId,
+  MaritalStatus,
   LenderTierResult,
   LineOfCreditRequest,
   LineOfCreditSecurity,

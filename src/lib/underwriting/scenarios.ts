@@ -1,5 +1,6 @@
 import { buildApprovalConditions, formatApprovalConditionsMarkdown } from './approvalConditions'
 import { formatCad, formatCadExact, formatPercent, formatRate } from './format'
+import { formatPersonalDetailsLines } from './personalDetails'
 import { publicCanadianBenchmarkProvider } from './providers'
 import type { LenderCriteriaProvider } from './providers'
 import { buildUnderwritingReport } from './report'
@@ -323,6 +324,17 @@ export function formatBrokerSummaryText(
     `Scenario: ${name.trim() || defaultScenarioName(input)}`,
     `Generated: ${formatGeneratedAt(generatedAt)}`,
     `Product: ${metrics.productLabel}`,
+  ]
+
+  const personalLines = formatPersonalDetailsLines(input.personal)
+  if (personalLines.length > 0) {
+    lines.push('', '## Personal details')
+    for (const line of personalLines) {
+      lines.push(`${line.label}: ${line.value}`)
+    }
+  }
+
+  lines.push(
     '',
     '## Borrower profile',
     `Employment: ${employmentLabel(input)}`,
@@ -331,7 +343,7 @@ export function formatBrokerSummaryText(
     `Monthly debt obligations: ${formatCadExact(input.borrower.monthlyOtherDebts)}`,
     `A-tier qualifying income: ${formatCad(report.incomeBreakdown.aTierAnnualIncome)}`,
     `B-tier qualifying income: ${formatCad(report.incomeBreakdown.bTierAnnualIncome)}`,
-  ]
+  )
 
   if (input.borrower.employmentStatus === 'salaried') {
     lines.push(`Salaried primary income: ${formatCad(input.borrower.primaryGrossAnnualIncome)}`)

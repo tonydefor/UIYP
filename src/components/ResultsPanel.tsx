@@ -9,6 +9,8 @@ import { isConsumerProduct } from '../lib/underwriting/consumerCredit'
 import type { CriterionStatus, FitStatus, UnderwritingReport } from '../lib/underwriting/types'
 import { glossaryIdsForLabel } from '../lib/underwriting/glossary'
 import { BorrowingPowerStrip } from './BorrowingPowerStrip'
+import { LenderBadgeRow } from './LenderBadges'
+import { LENDER_AFFILIATION_NOTE } from '../lib/underwriting/lenderDirectory'
 import { TermCluster, TermLabel, TermTooltip } from './TermTooltip'
 
 const FIT_LABEL: Record<FitStatus, string> = {
@@ -389,10 +391,10 @@ export function ResultsPanel({
 
       <section>
         <h2 className="mb-3 font-serif text-lg">Who might say yes</h2>
-        <p className="mb-4 text-sm text-slate-600">Dotted terms open a short explanation.</p>
-        <div className="grid gap-4 xl:grid-cols-3">
+        <p className="mb-4 text-xs leading-5 text-slate-600">{LENDER_AFFILIATION_NOTE}</p>
+        <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 lg:grid-cols-3">
           {tiers.map((tier) => (
-            <article key={tier.tier} className="rounded-xl border border-line bg-card p-4 shadow-sm">
+            <article key={tier.tier} className="flex h-full flex-col rounded-xl border border-line bg-card p-4 shadow-sm">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-xs uppercase tracking-wide text-muted">
@@ -407,6 +409,7 @@ export function ResultsPanel({
               </div>
               <p className="tabular mt-3 text-2xl">{tier.score}</p>
               <p className="text-xs text-muted">A 0–100 guide for this estimate, not your credit score</p>
+              <LenderBadgeRow tier={tier.tier} showNote={false} />
               <ul className="mt-4 space-y-2">
                 {tier.criteria.map((item) => (
                   <li key={item.id} className="border-t border-line pt-2 text-sm">

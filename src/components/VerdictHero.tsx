@@ -1,6 +1,8 @@
 import { formatCad, formatCadExact, formatPercent } from '../lib/underwriting/format'
 import { isConsumerProduct } from '../lib/underwriting/consumerCredit'
 import { heroLevers, plainLeverPhrase, shareStatus, verdictCopy } from '../lib/plainLanguage'
+import { exampleTierForFits } from '../lib/underwriting/lenderDirectory'
+import { LenderBadgeRow } from './LenderBadges'
 import type { TierUnlockLever, UnderwritingReport } from '../lib/underwriting/types'
 import { useGlossary } from './glossary-context'
 import { TermTooltip } from './TermTooltip'
@@ -58,6 +60,11 @@ export function VerdictHero({ report, levers, housingLimit, debtLimit, onApplyLe
   const upfront = report.closingCosts.applicable ? formatCad(report.closingCosts.totalCashToClose) : 'Not needed up front'
   const paymentLabel = isConsumerProduct(product) && product.product === 'student_loc' ? 'Interest while in school' : 'Monthly payment'
   const visibleLevers = heroLevers(report, levers)
+  const exampleTier = exampleTierForFits({
+    A: report.tiers.find((tier) => tier.tier === 'A')?.fit ?? 'not_applicable',
+    B: report.tiers.find((tier) => tier.tier === 'B')?.fit ?? 'not_applicable',
+    C: report.tiers.find((tier) => tier.tier === 'C')?.fit ?? 'not_applicable',
+  })
 
   return (
     <section id="verdict-hero" className="rounded-2xl border border-blue-100 bg-white p-5 shadow-sm sm:p-6">
@@ -87,6 +94,13 @@ export function VerdictHero({ report, levers, housingLimit, debtLimit, onApplyLe
           <dd className="mt-1 text-lg font-bold leading-snug text-blue-950">{verdict.bestMatch}</dd>
         </div>
       </dl>
+
+      {exampleTier ? (
+        <div className="mt-6">
+          <h3 className="text-lg font-bold tracking-tight text-blue-950">Example Canadian lenders for your tier</h3>
+          <LenderBadgeRow tier={exampleTier} />
+        </div>
+      ) : null}
 
       <div className="mt-5">
         <h3 className="text-sm font-medium">How to strengthen your result</h3>

@@ -7,6 +7,7 @@ import { ClosingCostsPanel } from './components/ClosingCostsPanel'
 import { DataSourcesPanel } from './components/DataSourcesPanel'
 import { BrokerReport } from './components/BrokerReport'
 import { InputForm } from './components/InputForm'
+import { PersonalDetails } from './components/PersonalDetails'
 import { ProductPicker } from './components/ProductPicker'
 import { ResultsPanel } from './components/ResultsPanel'
 import { ScenarioBar } from './components/ScenarioBar'
@@ -240,7 +241,7 @@ export default function App() {
   return (
     <div className="min-h-screen overflow-x-clip">
       <header className="no-print border-b border-line bg-card">
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-end sm:justify-between sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <img
               src="/ratio-icon.png"
@@ -266,12 +267,19 @@ export default function App() {
       </header>
 
       <div className="app-disclaimer no-print border-b border-blue-100 bg-blue-50/40">
-        <p className="mx-auto max-w-7xl px-4 py-3 text-sm text-blue-950">{APP_DISCLAIMER}</p>
+        <p className="mx-auto max-w-6xl px-4 py-3 text-sm text-blue-950 sm:px-6 lg:px-8">{APP_DISCLAIMER}</p>
       </div>
 
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6">
-        <div className="no-print grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+        <div className="no-print grid items-start gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
           <div className="min-w-0 space-y-6">
+            <PersonalDetails
+              input={input}
+              onChange={(next) => {
+                setActivePreset('')
+                setInput(next)
+              }}
+            />
             <ProductPicker
               product={input.product}
               activePreset={activePreset}
@@ -437,7 +445,7 @@ export default function App() {
       </main>
 
       <footer className="no-print border-t border-line bg-card">
-        <p className="mx-auto max-w-7xl px-4 py-4 text-xs leading-5 text-muted">{APP_DISCLAIMER}</p>
+        <p className="mx-auto max-w-6xl px-4 py-4 text-xs leading-5 text-muted sm:px-6 lg:px-8">{APP_DISCLAIMER}</p>
       </footer>
     </div>
   )

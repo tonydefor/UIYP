@@ -31,6 +31,7 @@ function cloneInput(input: UnderwritingInput): UnderwritingInput {
     rentalProperties: input.rentalProperties.map((property) => ({ ...property })),
     rentalIncomeMethod: input.rentalIncomeMethod,
     closingCosts: { ...input.closingCosts },
+    personal: input.personal ? { ...input.personal } : undefined,
   }
 }
 

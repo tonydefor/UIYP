@@ -28,6 +28,20 @@ export type CoSignerProfile = {
   monthlyDebtObligations: number
 }
 
+export type MaritalStatus = 'single' | 'married' | 'common-law' | 'divorced' | 'widowed' | ''
+
+/** Optional contact details for the printable report. Never includes a SIN or bank login. */
+export type BorrowerPersonalDetails = {
+  fullName: string
+  dateOfBirth: string
+  streetAddress: string
+  city: string
+  postalCode: string
+  maritalStatus: MaritalStatus
+  email?: string
+  phone?: string
+}
+
 export type BorrowerProfile = {
   primaryGrossAnnualIncome: number
   coBorrowerGrossAnnualIncome: number
@@ -233,6 +247,8 @@ export type ClosingCostsReport = {
 
 export type UnderwritingInput = {
   borrower: BorrowerProfile
+  /** Optional. Stays in the browser and is omitted from the report when blank. */
+  personal?: BorrowerPersonalDetails
   property: PropertyProfile
   product: ProductRequest
   selfEmployed: SelfEmployedProfile

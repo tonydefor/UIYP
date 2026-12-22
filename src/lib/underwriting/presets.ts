@@ -1,4 +1,5 @@
 import { defaultClosingCosts } from './closingCostDefaults'
+import type { BorrowerPersonalDetails } from './types'
 import { disabledCoSigner, salariedSelfEmployedProfile, verifiedNoaProfile } from './portfolioDefaults'
 import type { UnderwritingInput } from './types'
 
@@ -7,6 +8,10 @@ export type SamplePreset = {
   name: string
   summary: string
   input: UnderwritingInput
+}
+
+function samplePersonal(details: BorrowerPersonalDetails): BorrowerPersonalDetails {
+  return details
 }
 
 const NO_RENTALS = {
@@ -28,6 +33,16 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
         monthlyOtherDebts: 400,
         coSigner: disabledCoSigner(),
       },
+      personal: samplePersonal({
+        fullName: 'Priya Shah (sample)',
+        dateOfBirth: '1991-04-12',
+        streetAddress: '88 King St W',
+        city: 'Toronto',
+        postalCode: 'M5V 2T6',
+        maritalStatus: 'married',
+        email: 'priya.shah.sample@example.com',
+        phone: '416-555-0148',
+      }),
       property: {
         propertyValue: 850_000,
         monthlyPropertyTax: 450,
@@ -71,6 +86,16 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
         monthlyOtherDebts: 650,
         coSigner: disabledCoSigner(),
       },
+      personal: samplePersonal({
+        fullName: 'Daniel Okonkwo (sample)',
+        dateOfBirth: '1984-09-03',
+        streetAddress: '14 Lakeshore Rd',
+        city: 'Oakville',
+        postalCode: 'L6J 1H2',
+        maritalStatus: 'married',
+        email: 'daniel.okonkwo.sample@example.com',
+        phone: '905-555-0162',
+      }),
       property: {
         propertyValue: 1_200_000,
         monthlyPropertyTax: 620,
@@ -111,6 +136,16 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
         monthlyOtherDebts: 700,
         coSigner: disabledCoSigner(),
       },
+      personal: samplePersonal({
+        fullName: 'Morgan Lefebvre (sample)',
+        dateOfBirth: '1988-01-22',
+        streetAddress: '410 Rue Sherbrooke E',
+        city: 'Montreal',
+        postalCode: 'H2L 1J6',
+        maritalStatus: 'single',
+        email: 'morgan.lefebvre.sample@example.com',
+        phone: '514-555-0190',
+      }),
       property: {
         propertyValue: 720_000,
         monthlyPropertyTax: 380,
@@ -151,6 +186,16 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
         monthlyOtherDebts: 350,
         coSigner: disabledCoSigner(),
       },
+      personal: samplePersonal({
+        fullName: 'Sam Patel (sample)',
+        dateOfBirth: '1995-07-18',
+        streetAddress: '220 8 Ave SW',
+        city: 'Calgary',
+        postalCode: 'T2P 1B5',
+        maritalStatus: 'single',
+        email: 'sam.patel.sample@example.com',
+        phone: '403-555-0114',
+      }),
       property: {
         propertyValue: 0,
         monthlyPropertyTax: 0,
@@ -193,6 +238,16 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
         monthlyOtherDebts: 420,
         coSigner: disabledCoSigner(),
       },
+      personal: samplePersonal({
+        fullName: 'Elena Rossi (sample)',
+        dateOfBirth: '1986-11-09',
+        streetAddress: '55 James St N',
+        city: 'Hamilton',
+        postalCode: 'L8R 2K3',
+        maritalStatus: 'common-law',
+        email: 'elena.rossi.sample@example.com',
+        phone: '905-555-0177',
+      }),
       property: {
         propertyValue: 780_000,
         monthlyPropertyTax: 410,
@@ -255,6 +310,16 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
         monthlyOtherDebts: 280,
         coSigner: disabledCoSigner(),
       },
+      personal: samplePersonal({
+        fullName: 'Jordan MacDonald (sample)',
+        dateOfBirth: '1993-02-28',
+        streetAddress: '90 Spring Garden Rd',
+        city: 'Halifax',
+        postalCode: 'B3J 1G6',
+        maritalStatus: 'divorced',
+        email: 'jordan.macdonald.sample@example.com',
+        phone: '902-555-0133',
+      }),
       property: {
         propertyValue: 0,
         monthlyPropertyTax: 0,
@@ -295,6 +360,16 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
           creditScore: 762,
         }),
       },
+      personal: samplePersonal({
+        fullName: 'Avery Singh (sample)',
+        dateOfBirth: '2002-06-01',
+        streetAddress: '1 Kings College Cir',
+        city: 'Toronto',
+        postalCode: 'M5S 1A1',
+        maritalStatus: 'single',
+        email: 'avery.singh.sample@example.com',
+        phone: '416-555-0188',
+      }),
       property: {
         propertyValue: 0,
         monthlyPropertyTax: 0,
@@ -331,6 +406,16 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
         monthlyOtherDebts: 220,
         coSigner: disabledCoSigner(),
       },
+      personal: samplePersonal({
+        fullName: 'Chris Nguyen (sample)',
+        dateOfBirth: '1990-12-15',
+        streetAddress: '788 Beatty St',
+        city: 'Vancouver',
+        postalCode: 'V6B 2M1',
+        maritalStatus: 'widowed',
+        email: 'chris.nguyen.sample@example.com',
+        phone: '604-555-0120',
+      }),
       property: {
         propertyValue: 0,
         monthlyPropertyTax: 0,

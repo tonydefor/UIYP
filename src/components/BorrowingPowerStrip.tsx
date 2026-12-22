@@ -22,7 +22,7 @@ export function BorrowingPowerStrip({ powers }: { powers: TierBorrowingPower[] }
       <p className="mt-1 text-sm text-muted">
         These are guideline estimates, not a promise from a bank.
       </p>
-      <div className="mt-4 grid gap-3 md:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {powers.map((power) => (
           <article key={power.tier} className="rounded-lg border border-line bg-white p-3">
             <p className="text-xs uppercase tracking-wide text-muted">
