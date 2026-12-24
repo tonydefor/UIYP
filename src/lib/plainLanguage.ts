@@ -6,6 +6,9 @@ export const APP_SUBTITLE = 'See what you could likely borrow in Canada.'
 export const APP_DISCLAIMER =
   'Illustrative estimate based on public Canadian lending guidelines — not a formal lender pre-approval.'
 
+export const BORROWER_RESULT_NOTE =
+  'Illustrative estimate based on public Canadian guidelines — not a formal lender approval.'
+
 export const VERDICT_LIKELY = 'You are likely approved'
 export const VERDICT_ALTERNATIVE = 'You may qualify with alternative lenders'
 export const VERDICT_NOT_YET = 'Not likely approved yet'
@@ -45,6 +48,15 @@ export const PRODUCT_CARDS: { kind: ProductKind; title: string; subtitle: string
   { kind: 'vehicle_loan', title: 'Vehicle loan', subtitle: 'Financing a car or truck' },
 ]
 
+export const BORROWER_PRODUCT_CARDS: { kind: ProductKind; title: string; subtitle: string }[] = [
+  { kind: 'mortgage', title: 'Home Mortgage', subtitle: 'Buying or refinancing a home' },
+  { kind: 'heloc', title: 'Home Equity Line', subtitle: 'Borrowing against a home you own' },
+  { kind: 'line_of_credit', title: 'Credit Line', subtitle: 'A flexible line you can reuse' },
+  { kind: 'unsecured_loan', title: 'Personal Loan', subtitle: 'Borrowing a set amount' },
+  { kind: 'student_loc', title: 'Student Line', subtitle: 'Credit for school costs' },
+  { kind: 'vehicle_loan', title: 'Car Loan', subtitle: 'Financing a car or truck' },
+]
+
 const TIER_AUDIENCE: Record<LenderTierId, string> = {
   A: 'major banks',
   B: 'alternative lenders',
@@ -62,6 +74,16 @@ export function creditBand(score: number): CreditBand {
     return { id: 'fair', label: 'Fair', note: 'Some lenders will look. Major banks are pickier here.' }
   }
   return { id: 'needs_work', label: 'Needs work', note: 'Most banks will want a higher score.' }
+}
+
+export type BorrowerCreditLabel = 'Building' | 'Fair' | 'Good' | 'Strong' | 'Excellent'
+
+export function borrowerCreditLabel(score: number): BorrowerCreditLabel {
+  if (score >= 780) return 'Excellent'
+  if (score >= 740) return 'Strong'
+  if (score >= 680) return 'Good'
+  if (score >= 620) return 'Fair'
+  return 'Building'
 }
 
 export function housingShareNote(bankLimit: number): string {
@@ -153,6 +175,103 @@ export function plainLeverPhrase(lever: TierUnlockLever): string {
     return `Show ${formatCad(lever.amount)} more yearly income to qualify with ${who}`
   }
   return `Raise your credit score by ${Math.round(lever.amount)} points to qualify with ${who}`
+}
+
+export function requestedBorrowerAmount(report: UnderwritingReport): number {
+  const product = report.input.product
+  if (product.product === 'mortgage') {
+    return product.purpose === 'purchase'
+      ? Math.max(0, report.input.property.propertyValue - product.downPayment)
+      : Math.max(0, product.requestedAmount)
+  }
+  if (product.product === 'heloc' || product.product === 'line_of_credit' || product.product === 'student_loc') {
+    return Math.max(0, product.requestedLimit)
+  }
+  if (product.product === 'unsecured_loan') {
+    return Math.max(0, product.loanAmount)
+  }
+  return Math.max(0, product.vehiclePrice - product.downPaymentOrTradeIn)
+}
+
+export function borrowerPurchasePower(report: UnderwritingReport): number {
+  const fits = {
+    A: report.tiers.find((tier) => tier.tier === 'A')?.fit ?? 'not_applicable',
+    B: report.tiers.find((tier) => tier.tier === 'B')?.fit ?? 'not_applicable',
+    C: report.tiers.find((tier) => tier.tier === 'C')?.fit ?? 'not_applicable',
+  }
+  const preferred =
+    fits.A === 'strong_fit' || fits.A === 'borderline'
+      ? 'A'
+      : fits.B === 'strong_fit' || fits.B === 'borderline'
+        ? 'B'
+        : fits.C === 'strong_fit' || fits.C === 'borderline'
+          ? 'C'
+          : 'A'
+  const matched = report.borrowingPower.find((item) => item.tier === preferred && item.applicable)
+  if (matched && matched.maxBorrowingAmount > 0) {
+    return matched.maxBorrowingAmount
+  }
+  const fallback = report.borrowingPower.find((item) => item.applicable && item.maxBorrowingAmount > 0)
+  return fallback?.maxBorrowingAmount ?? requestedBorrowerAmount(report)
+}
+
+export function borrowerFitLevel(report: UnderwritingReport): string {
+  const headline = verdictCopy(report).headline
+  if (headline === VERDICT_LIKELY) {
+    return verdictCopy(report).bestMatch === TIER_PLAIN.A.name ? 'Major Bank' : 'Alternative'
+  }
+  if (headline === VERDICT_ALTERNATIVE) {
+    return 'Alternative'
+  }
+  return 'Needs work'
+}
+
+export type BorrowerHeadlineCard = {
+  id: 'amount' | 'payment' | 'cash' | 'fit'
+  label: string
+  value: string
+}
+
+export function borrowerHeadlineCards(report: UnderwritingReport): BorrowerHeadlineCard[] {
+  const product = report.input.product
+  const mortgage = product.product === 'mortgage'
+  const realEstate = mortgage || product.product === 'heloc'
+  const cash = report.closingCosts.applicable
+    ? formatCad(report.closingCosts.totalCashToClose)
+    : mortgage && product.purpose === 'purchase'
+      ? formatCad(product.downPayment)
+      : formatCad(0)
+
+  return [
+    {
+      id: 'amount',
+      label: mortgage ? 'Purchase power' : 'Estimated amount',
+      value: formatCad(mortgage ? borrowerPurchasePower(report) : requestedBorrowerAmount(report)),
+    },
+    {
+      id: 'payment',
+      label: 'Estimated monthly payment',
+      value: `${formatCadExact(report.stressTest.contractMonthlyPayment)}/mo`,
+    },
+    realEstate
+      ? { id: 'cash', label: mortgage ? 'Cash needed' : 'Cash needed', value: cash }
+      : { id: 'fit', label: 'Fit level', value: borrowerFitLevel(report) },
+  ]
+}
+
+export function borrowerNextStepTip(report: UnderwritingReport, levers: readonly TierUnlockLever[]): string {
+  const headline = verdictCopy(report).headline
+  const shown = heroLevers(report, levers)
+  if (headline === VERDICT_LIKELY) {
+    return 'Your numbers look in range for this estimate. Gather the documents below when you are ready to talk with a lender.'
+  }
+  if (shown[0]) {
+    return `${plainLeverPhrase(shown[0])}. A change like this can open more options.`
+  }
+  if (headline === VERDICT_ALTERNATIVE) {
+    return 'A larger down payment, lower monthly debts, or a stronger credit score can open more options.'
+  }
+  return 'Try a smaller loan, a larger down payment, or paying down monthly debts, then check again.'
 }
 
 export function fitPlainLabel(fit: FitStatus): string {

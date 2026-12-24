@@ -13,9 +13,10 @@ const MARITAL_OPTIONS: { value: MaritalStatus; label: string }[] = [
 type PersonalDetailsProps = {
   input: UnderwritingInput
   onChange: (input: UnderwritingInput) => void
+  title?: string
 }
 
-export function PersonalDetails({ input, onChange }: PersonalDetailsProps) {
+export function PersonalDetails({ input, onChange, title = 'Your details' }: PersonalDetailsProps) {
   const personal = input.personal ?? EMPTY_PERSONAL_DETAILS
 
   function update(patch: Partial<BorrowerPersonalDetails>) {
@@ -24,7 +25,7 @@ export function PersonalDetails({ input, onChange }: PersonalDetailsProps) {
 
   return (
     <details className="rounded-xl border border-blue-100 bg-white p-4 shadow-sm">
-      <summary className="cursor-pointer text-lg font-bold tracking-tight text-blue-950">Your details</summary>
+      <summary className="cursor-pointer text-lg font-bold tracking-tight text-blue-950">{title}</summary>
       <p className="mt-2 text-sm text-slate-600">
         Optional — stays in your browser only, never sent to a server or credit bureau. Used to fill your printable report.
       </p>

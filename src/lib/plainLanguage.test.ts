@@ -3,6 +3,10 @@ import { SAMPLE_PRESETS } from './underwriting/presets'
 import { buildUnderwritingReport } from './underwriting/report'
 import { tierUnlockLevers } from './underwriting/whatIf'
 import {
+  borrowerCreditLabel,
+  borrowerFitLevel,
+  borrowerHeadlineCards,
+  borrowerNextStepTip,
   creditBand,
   debtShareNote,
   housingShareNote,
@@ -29,6 +33,22 @@ describe('plain-language helpers', () => {
     expect(creditBand(680).label).toBe('Good')
     expect(creditBand(739).label).toBe('Good')
     expect(creditBand(740).label).toBe('Great')
+  })
+
+  it('labels borrower credit scores and result cards without ratio jargon', () => {
+    expect(borrowerCreditLabel(600)).toBe('Building')
+    expect(borrowerCreditLabel(640)).toBe('Fair')
+    expect(borrowerCreditLabel(700)).toBe('Good')
+    expect(borrowerCreditLabel(750)).toBe('Strong')
+    expect(borrowerCreditLabel(800)).toBe('Excellent')
+
+    const report = buildUnderwritingReport(toronto)
+    const cards = borrowerHeadlineCards(report)
+    expect(cards).toHaveLength(3)
+    expect(cards.map((card) => card.label)).toEqual(['Purchase power', 'Estimated monthly payment', 'Cash needed'])
+    expect(cards.every((card) => !/GDS|TDS|LTV/.test(`${card.label} ${card.value}`))).toBe(true)
+    expect(borrowerFitLevel(report)).toBe('Major Bank')
+    expect(borrowerNextStepTip(report, tierUnlockLevers(toronto))).toContain('documents below')
   })
 
   it('explains housing and debt shares without replacing the ratios', () => {

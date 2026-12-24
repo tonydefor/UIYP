@@ -3,6 +3,7 @@ import { buildApprovalConditions } from './lib/underwriting/approvalConditions'
 import { AmortizationMatrix } from './components/AmortizationMatrix'
 import { ApprovalConditionsCard } from './components/ApprovalConditionsCard'
 import { Assumptions } from './components/Assumptions'
+import { BorrowerDashboard } from './components/BorrowerDashboard'
 import { ClosingCostsPanel } from './components/ClosingCostsPanel'
 import { DataSourcesPanel } from './components/DataSourcesPanel'
 import { BrokerReport } from './components/BrokerReport'
@@ -37,6 +38,8 @@ import type { CriteriaOverrides } from './lib/underwriting/providers'
 import { applyWhatIf, EMPTY_WHAT_IF, tierUnlockLevers } from './lib/underwriting/whatIf'
 
 type WorkspaceTab = 'lenders' | 'documents' | 'whatif' | 'payments' | 'compare' | 'import'
+type ViewMode = 'borrower' | 'underwriter'
+type BorrowerStep = 'input' | 'result'
 
 function downloadJson(filename: string, contents: string) {
   const blob = new Blob([contents], { type: 'application/json' })
@@ -61,6 +64,8 @@ export default function App() {
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const [generatedAt, setGeneratedAt] = useState(() => new Date().toISOString())
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('lenders')
+  const [viewMode, setViewMode] = useState<ViewMode>('borrower')
+  const [borrowerStep, setBorrowerStep] = useState<BorrowerStep>('input')
   const [criteriaOverrides, setCriteriaOverrides] = useState<CriteriaOverrides>({})
   const [checkedConditionIdsByProduct, setCheckedConditionIdsByProduct] = useState<
     Partial<Record<ProductKind, string[]>>
@@ -256,21 +261,61 @@ export default function App() {
               <p className="mt-1 max-w-2xl text-sm text-muted">{APP_SUBTITLE}</p>
             </div>
           </div>
-          <button
-            type="button"
-            className="shrink-0 rounded-full border border-line bg-white px-3 py-2 text-sm"
-            onClick={() => openGlossary()}
-          >
-            Glossary
-          </button>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className="rounded-full border border-line bg-white px-3 py-2 text-sm"
+              onClick={() => openGlossary()}
+            >
+              Glossary
+            </button>
+            <button
+              type="button"
+              className="rounded-full px-3 py-2 text-sm text-blue-800 underline-offset-2 hover:underline"
+              onClick={() => setViewMode((current) => (current === 'borrower' ? 'underwriter' : 'borrower'))}
+            >
+              {viewMode === 'borrower' ? 'Underwriter View' : '← Borrower View'}
+            </button>
+          </div>
         </div>
       </header>
 
-      <div className="app-disclaimer no-print border-b border-blue-100 bg-blue-50/40">
-        <p className="mx-auto max-w-6xl px-4 py-3 text-sm text-blue-950 sm:px-6 lg:px-8">{APP_DISCLAIMER}</p>
-      </div>
+      {viewMode === 'underwriter' ? (
+        <div className="app-disclaimer no-print border-b border-blue-100 bg-blue-50/40">
+          <p className="mx-auto max-w-6xl px-4 py-3 text-sm text-blue-950 sm:px-6 lg:px-8">{APP_DISCLAIMER}</p>
+        </div>
+      ) : null}
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+        {viewMode === 'borrower' ? (
+          <div className="no-print">
+            <BorrowerDashboard
+              step={borrowerStep}
+              input={input}
+              report={report}
+              levers={levers}
+              activePreset={activePreset}
+              conditions={approvalConditions}
+              checkedConditionIds={checkedConditionIds}
+              onChange={(next) => {
+                setActivePreset('')
+                setInput(next)
+                setScenarioName((current) =>
+                  current === defaultScenarioName(input, presetName) ? defaultScenarioName(next) : current,
+                )
+                resetWhatIf()
+              }}
+              onSwitchProduct={switchProduct}
+              onApplyPreset={applyPreset}
+              onSeeResult={() => setBorrowerStep('result')}
+              onEditNumbers={() => setBorrowerStep('input')}
+              onPrintSummary={printBrokerReport}
+              onToggleCondition={toggleCondition}
+              onCheckAllConditions={checkAllConditions}
+              onResetConditions={resetConditions}
+            />
+          </div>
+        ) : (
         <div className="no-print grid items-start gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
           <div className="min-w-0 space-y-6">
             <PersonalDetails
@@ -308,26 +353,30 @@ export default function App() {
             />
           </div>
         </div>
+        )}
 
-        <BrokerReport
-          name={scenarioName || defaultScenarioName(input, presetName)}
-          report={report}
-          conditions={approvalConditions}
-          checkedConditionIds={checkedConditionIds}
-          generatedAt={generatedAt}
-          visible={brokerReportOpen}
-          copyState={copyState}
-          onToggleCondition={toggleCondition}
-          onCheckAllConditions={checkAllConditions}
-          onResetConditions={resetConditions}
-          onPrint={printBrokerReport}
-          onCopy={() => {
-            void copySummary()
-          }}
-          onExport={exportJson}
-          onClose={() => setBrokerReportOpen(false)}
-        />
+        {brokerReportOpen ? (
+          <BrokerReport
+            name={scenarioName || defaultScenarioName(input, presetName)}
+            report={report}
+            conditions={approvalConditions}
+            checkedConditionIds={checkedConditionIds}
+            generatedAt={generatedAt}
+            visible={brokerReportOpen}
+            copyState={copyState}
+            onToggleCondition={toggleCondition}
+            onCheckAllConditions={checkAllConditions}
+            onResetConditions={resetConditions}
+            onPrint={printBrokerReport}
+            onCopy={() => {
+              void copySummary()
+            }}
+            onExport={exportJson}
+            onClose={() => setBrokerReportOpen(false)}
+          />
+        ) : null}
 
+        {viewMode === 'underwriter' ? (
         <section id="workspace" className="no-print min-w-0">
           <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="More tools">
             {workspaceTabs.map((tab) => (
@@ -438,14 +487,26 @@ export default function App() {
             ) : null}
           </div>
         </section>
+        ) : null}
 
+        {viewMode === 'underwriter' ? (
         <div className="no-print">
           <Assumptions />
         </div>
+        ) : null}
       </main>
 
       <footer className="no-print border-t border-line bg-card">
-        <p className="mx-auto max-w-6xl px-4 py-4 text-xs leading-5 text-muted sm:px-6 lg:px-8">{APP_DISCLAIMER}</p>
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+          <p className="text-xs leading-5 text-muted">{APP_DISCLAIMER}</p>
+          <button
+            type="button"
+            className="self-start text-xs text-blue-800 underline-offset-2 hover:underline"
+            onClick={() => setViewMode((current) => (current === 'borrower' ? 'underwriter' : 'borrower'))}
+          >
+            {viewMode === 'borrower' ? 'Underwriter View' : '← Borrower View'}
+          </button>
+        </div>
       </footer>
     </div>
   )
