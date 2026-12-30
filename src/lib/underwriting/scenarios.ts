@@ -410,6 +410,7 @@ export function formatBrokerSummaryText(
     '## Product terms and ratios',
     `Contract rate: ${formatRate(metrics.contractRate)}`,
     `Qualifying rate: ${formatRate(metrics.qualifyingRate)}`,
+    `Loan amount: ${formatCad(report.equity.loanAmount)}`,
     `Monthly payment: ${formatCadExact(metrics.monthlyPayment)}`,
     `GDS: ${formatPercent(metrics.gdsPercent)}`,
     `TDS: ${formatPercent(metrics.tdsPercent)}`,

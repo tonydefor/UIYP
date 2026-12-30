@@ -281,9 +281,9 @@ export function DataSourcesPanel({
                           <p className="font-medium">{item.lender}</p>
                           <p className="text-xs text-muted">{item.type.replaceAll('_', ' ')}</p>
                         </td>
-                        <td className="tabular px-3 py-2">{formatCadExact(item.balance)}</td>
+                        <td className="tabular px-3 py-2">{item.balance === null ? 'Not found' : formatCadExact(item.balance)}</td>
                         <td className="tabular px-3 py-2">
-                          {formatCadExact(item.monthlyPayment)}
+                          {item.monthlyPayment === null ? 'Not found' : formatCadExact(item.monthlyPayment)}
                           {item.paymentEstimated ? ' · estimated 3%' : ''}
                         </td>
                         <td className="px-3 py-2">{item.status.replaceAll('_', ' ')}</td>

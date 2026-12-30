@@ -93,7 +93,6 @@ export function BorrowerFlow(props: BorrowerFlowProps) {
   }, [imported, secured])
 
   const stepIndex = steps.findIndex((item) => item.id === step)
-  const product = input.product
 
   function goNext() {
     if (step === 'details') {
@@ -303,7 +302,6 @@ export function BorrowerFlow(props: BorrowerFlowProps) {
           </button>
         )}
       </div>
-      <p className="sr-only">{product.product}</p>
     </div>
   )
 }
