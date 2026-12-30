@@ -109,7 +109,14 @@ export function BorrowerFlow(props: BorrowerFlowProps) {
       applyReviewRef.current?.()
       setStep('debts')
     }
-    else if (step === 'debts') setStep(secured ? 'collateral' : 'result')
+    else if (step === 'debts') {
+      if ((input.debts ?? []).some((debt) => debt.paymentUnread && !debt.paidOut)) {
+        setDetailsError('Enter a payment, choose no payment, or leave out each account whose payment was not found.')
+        return
+      }
+      setDetailsError(null)
+      setStep(secured ? 'collateral' : 'result')
+    }
     else if (step === 'collateral') setStep('result')
   }
 
@@ -261,6 +268,7 @@ export function BorrowerFlow(props: BorrowerFlowProps) {
           <div className="mt-4">
             <DebtPayoutPanel input={input} report={report} onChange={onChange} />
           </div>
+          {detailsError ? <p className="mt-3 text-[13px] text-[#991b1b]">{detailsError}</p> : null}
         </div>
       ) : null}
       {step === 'collateral' ? (

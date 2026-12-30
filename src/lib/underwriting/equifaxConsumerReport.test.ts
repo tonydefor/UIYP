@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { parseCreditReportInput, redactCreditText } from './creditReport'
+import { applyCreditReportToProfile, parseCreditReportInput, redactCreditText } from './creditReport'
+import { SAMPLE_PRESETS } from './presets'
 
 const base = `EQUIFAX Credit Report Request Date 2026-03-15
 Equifax Credit Score
@@ -105,7 +106,7 @@ Rating Code I1
     expect(report.tradelines).toHaveLength(2)
     expect(report.tradelines[0]?.balance).toBe(200)
     expect(report.tradelines[1]?.incomplete).toBe(true)
-    expect(report.tradelines[1]?.lender).toBe('Not found')
+    expect(report.tradelines[1]?.lender).toBe('Lender not readable')
     expect(report.tradelines[1]?.balance).toBe(1200)
   })
 
@@ -152,5 +153,145 @@ Member Number 998877`)
     expect(redacted.text).not.toContain('100 SAMPLE')
     expect(redacted.text).not.toContain('4412')
     expect(redacted.text).not.toContain('998877')
+  })
+
+  it('detects a noisy Equifax header and keeps the next lender separate', () => {
+    const report = parseCreditReportInput(`EQUIFAX + Credit Report Request Date 2024-01-02
+Fax Ad Credit Report
+Equifax Credit Score
+688
+Accounts
+| ACME VISA |
+junk
+! Account Number ****1111
+Member Number 2222
+Balance $400
+Payment $20
+Rating Code R1
+Association Code Individual
+| ACME MOBILITY i
+: Account Number ****3333
+Member Number 4444
+Balance $900
+Payment $40
+Rating Code I9
+Association Code Individual
+Historical Delinquencies (Date:Rate) 2021-05-28:I9
+`)
+    expect(report.tradelines.map((item) => item.lender)).toEqual(['ACME VISA', 'ACME MOBILITY'])
+    expect(report.tradelines[0]?.historicalDelinquencies ?? []).toEqual([])
+    expect(report.tradelines[1]?.historicalDelinquencies?.[0]?.rate).toBe('I9')
+  })
+
+  it('starts an incomplete account from a payment fragment and reads noisy footers', () => {
+    const report = parseCreditReportInput(`EQUIFAX ¥ Credit Report
+Account Number ****1111
+Member Number 2222
+Rating Code R1
+Association Code Individual
+Balance $100
+3 Page 30f 12
+Payment $55 Actual Payment $55
+Date of Account 2024.01-02
+Rating Code I2
+= Page 7 of 12
+`)
+    expect(report.tradelines.length).toBeGreaterThan(1)
+    expect(report.tradelines[1]?.incomplete).toBe(true)
+    expect(report.missingPages).not.toContain(3)
+    expect(report.tradelines[1]?.paymentAmount).toBe(55)
+  })
+
+  it('keeps only a real date in First Delinquency', () => {
+    const report = parseCreditReportInput(`EQUIFAX Credit Report
+Account Number ****1111
+Member Number 2222
+Rating Code R1
+Association Code Individual
+Balance $100
+Payment $20
+First Delinquency i
+Opened 2024.01-02
+`)
+    expect(report.tradelines[0]?.firstDelinquency).toBeNull()
+  })
+
+  it('does not accept a spaced score unless the second pass agrees', () => {
+    const text = `EQUIFAX Credit Report
+Equifax Credit Score
+| 7 92 Lo -POOR. (c) = FAR GOOD |
+Account Number ****1111
+Member Number 2222
+Rating Code R1
+Association Code Individual
+Balance $100
+Payment $20
+`
+    expect(parseCreditReportInput(text).creditScore).toBe(0)
+    expect(parseCreditReportInput(text, 792).creditScore).toBe(792)
+    expect(parseCreditReportInput(text, 688).creditScore).toBe(0)
+  })
+
+  it('does not replace an entered score when the import has no score', () => {
+    const report = parseCreditReportInput(`EQUIFAX Credit Report
+Account Number ****1111
+Member Number 2222
+Rating Code R1
+Association Code Individual
+Balance $100
+Payment $20
+`)
+    const next = applyCreditReportToProfile(
+      { ...SAMPLE_PRESETS[0].input, borrower: { ...SAMPLE_PRESETS[0].input.borrower, creditScore: 688 } },
+      report,
+      report.tradelines.map((item) => item.id),
+      'borrower',
+    )
+    expect(report.creditScore).toBe(0)
+    expect(next.borrower.creditScore).toBe(688)
+  })
+
+  it('marks an unread payment instead of treating it as zero', () => {
+    const report = parseCreditReportInput(`EQUIFAX Credit Report
+Account Number ****1111
+Member Number 2222
+Rating Code R1
+Association Code Individual
+Balance $800
+`)
+    const next = applyCreditReportToProfile(SAMPLE_PRESETS[0].input, report, report.tradelines.map((item) => item.id), 'borrower')
+    expect(report.tradelines[0]?.monthlyPayment).toBeNull()
+    expect(next.debts?.some((debt) => debt.paymentUnread && debt.balance === 800)).toBe(true)
+  })
+
+  it('rejects label text that the legacy parser treated as a lender', () => {
+    const report = parseCreditReportInput('Credit Limit High Credit $29,500 Balance $0\nTradeline 58 balance 10')
+    expect(report.tradelines.every((item) => !/credit limit|high credit|tradeline/i.test(item.lender))).toBe(true)
+  })
+
+  it('removes personal sections and noisy identifiers from extracted text', () => {
+    const redacted = redactCreditText(`Personal Information
+Name JANE SAMPLE
+Birth Date 1990-01-15
+Address 100 SAMPLE STREET
+SIN 123 456 789
+Employment
+Employer SAMPLE MILL
+File Number AB-9988
+Accounts
+Member Number 55A991
+VIN 1HGCM82633A000000`)
+    expect(redacted.text).not.toContain('JANE SAMPLE')
+    expect(redacted.text).not.toContain('SAMPLE MILL')
+    expect(redacted.text).not.toContain('AB-9988')
+    expect(redacted.text).not.toContain('55A991')
+    expect(redacted.text).not.toContain('1HGCM82633A000000')
+    expect(redacted.text).not.toContain('456')
+  })
+
+  it('replaces per-line warnings with a short summary', () => {
+    const report = parseCreditReportInput('Equifax Canada\nCredit score: 700\nthis line is not a tradeline\nVisa | credit_card | balance 100 | payment 10')
+    expect(report.warnings.some((warning) => /^Line \d+ was not recognized/.test(warning))).toBe(false)
+    expect(report.warnings.length).toBeLessThanOrEqual(3)
   })
 })

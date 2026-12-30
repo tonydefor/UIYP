@@ -259,6 +259,8 @@ export type DebtItem = {
   label: string
   kind: DebtKind
   monthlyPayment: number
+  /** Imported balance with no readable payment. Not treated as zero until the borrower chooses. */
+  paymentUnread?: boolean
   /** Null when the balance was not provided. Never guessed as zero. */
   balance: number | null
   /** True when this payment is already inside the GDS housing numerator. */

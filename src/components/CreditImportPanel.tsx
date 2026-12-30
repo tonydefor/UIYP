@@ -90,9 +90,9 @@ export function CreditImportPanel({
       .reduce((sum, item) => sum + (item.monthlyPayment ?? 0), 0)
   }, [report, selectedIds])
 
-  function loadText(text: string, nextLabel: string, usedOcr: boolean) {
+  function loadText(text: string, nextLabel: string, usedOcr: boolean, confirmedScore?: number) {
     const redacted = redactCreditText(text)
-    const parsed = parseCreditReportInput(text)
+    const parsed = parseCreditReportInput(text, confirmedScore)
     const next = usedOcr ? markLowConfidence(parsed, redacted.text) : parsed
     setReport(next)
     setPreview(redacted.text)
@@ -115,7 +115,7 @@ export function CreditImportPanel({
       setError(extracted.error)
       return
     }
-    loadText(extracted.text, file.name, extracted.usedOcr)
+    loadText(extracted.text, file.name, extracted.usedOcr, extracted.confirmedScore)
     const parsed = parseCreditReportInput(extracted.text)
     if (parsed.tradelines.length === 0) {
       setError('We could read the file, but no accounts were clear enough to review.')
@@ -138,7 +138,8 @@ export function CreditImportPanel({
 
   function applyReviewed() {
     if (!report) return
-    onApply(applyCreditReportToProfile(input, report, selectedIds, target))
+    const score = report.creditScore >= 300 && report.creditScore <= 900 ? report.creditScore : input.borrower.creditScore
+    onApply(applyCreditReportToProfile(input, { ...report, creditScore: score }, selectedIds, target))
     setStatus('Applied. Importing the same file again replaces these accounts instead of adding them twice.')
   }
 
@@ -244,8 +245,25 @@ export function CreditImportPanel({
         <div className="mt-4 space-y-3" data-testid="credit-import-review">
           <p className="text-[13px] font-semibold text-[#0f2d5c]">{label ?? 'Credit report review'}</p>
           <p className="text-[13px] text-[#475569]">
-            Score {report.creditScore || 'unknown'} · selected monthly debts {formatCadExact(selectedDebt)}
+            Score {report.creditScore || 'not found'} · selected monthly debts {formatCadExact(selectedDebt)}
           </p>
+          <label className="block text-[13px] font-semibold text-[#0f2d5c]">
+            {report.creditScore >= 300
+              ? `Using the imported score ${report.creditScore}. You can edit it.`
+              : `Score not found. Using the score already entered, ${input.borrower.creditScore || 'none'}. You can edit it.`}
+            <input
+              className={fieldClass}
+              type="number"
+              min={300}
+              max={900}
+              value={report.creditScore >= 300 ? report.creditScore : input.borrower.creditScore || ''}
+              aria-label="Credit score used"
+              onChange={(event) => {
+                const creditScore = Number(event.target.value)
+                setReport((current) => (current ? { ...current, creditScore } : current))
+              }}
+            />
+          </label>
           {report.warnings.map((warning) => (
             <p key={warning} className="text-[13px] text-[#0f2d5c]">
               {warning}

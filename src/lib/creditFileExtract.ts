@@ -7,6 +7,7 @@ export type CreditFileExtractResult = {
   usedOcr: boolean
   warnings: string[]
   error: string | null
+  confirmedScore?: number
 }
 
 const DOC_MESSAGE =
@@ -112,7 +113,36 @@ async function ocrImage(source: Blob | HTMLCanvasElement): Promise<string> {
   }
 }
 
-async function extractPdf(file: File): Promise<{ text: string; usedOcr: boolean }> {
+async function readScoreCrop(source: HTMLCanvasElement): Promise<number> {
+  const crop = document.createElement('canvas')
+  const width = Math.max(1, Math.round(source.width * 0.42))
+  const height = Math.max(1, Math.round(source.height * 0.28))
+  crop.width = width * 2
+  crop.height = height * 2
+  const context = crop.getContext('2d')
+  if (!context) return 0
+  context.imageSmoothingEnabled = false
+  context.drawImage(source, 0, 0, width, height, 0, 0, crop.width, crop.height)
+  const { createWorker } = await import('tesseract.js')
+  const worker = await createWorker('eng', 1, {
+    workerPath: '/ocr/worker.min.js',
+    corePath: '/ocr/core',
+    langPath: '/ocr',
+    gzip: true,
+  })
+  try {
+    await worker.setParameters({ tessedit_char_whitelist: '0123456789' })
+    const result = await worker.recognize(crop)
+    const digits = result.data.text.replace(/\D/g, '')
+    const value = Number(digits.slice(0, 3))
+    return digits.length >= 3 && value >= 300 && value <= 900 ? value : 0
+  } finally {
+    await worker.terminate()
+  }
+}
+
+async function extractPdf(file: File): Promise<{ text: string; usedOcr: boolean; scoreCanvas?: HTMLCanvasElement }> {
+  let scoreCanvas: HTMLCanvasElement | undefined
   const pdfjs = await import('pdfjs-dist')
   const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default
@@ -145,9 +175,11 @@ async function extractPdf(file: File): Promise<{ text: string; usedOcr: boolean 
       throw new Error('This browser could not draw the PDF page for local reading.')
     }
     await page.render({ canvas, canvasContext: context, viewport }).promise
-    ocrPages.push(await ocrImage(deskewCanvas(canvas)))
+    const pageCanvas = deskewCanvas(canvas)
+    ocrPages.push(await ocrImage(pageCanvas))
+    if (pageNumber === 1) scoreCanvas = pageCanvas
   }
-  return { text: ocrPages.join('\n'), usedOcr: true }
+  return { text: ocrPages.join('\n'), usedOcr: true, scoreCanvas }
 }
 
 async function extractDocx(file: File): Promise<string> {
@@ -206,11 +238,16 @@ export async function extractCreditFile(file: File): Promise<CreditFileExtractRe
 
     if (kind === 'pdf') {
       const extracted = await extractPdf(file)
+      const { readEquifaxScoreCandidate } = await import('./underwriting/equifaxConsumerReport')
+      const first = readEquifaxScoreCandidate(extracted.text)
+      const second = extracted.scoreCanvas ? await readScoreCrop(extracted.scoreCanvas) : 0
+      const confirmedScore = first >= 300 && first === second ? first : undefined
       return {
         kind,
         text: extracted.text,
         preview: extracted.text,
         usedOcr: extracted.usedOcr,
+        confirmedScore,
         warnings: extracted.usedOcr ? ['This PDF had little selectable text, so it was read with local OCR.'] : [],
         error: extracted.text.trim() ? null : 'No readable text was found in this PDF.',
       }
