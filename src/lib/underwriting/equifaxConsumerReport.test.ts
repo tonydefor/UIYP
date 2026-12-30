@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyCreditReportToProfile, parseCreditReportInput, redactCreditText } from './creditReport'
+import { applyCreditReportToProfile, collectionReportNote, parseCreditReportInput, redactCreditText } from './creditReport'
 import { SAMPLE_PRESETS } from './presets'
 
 const base = `EQUIFAX Credit Report Request Date 2026-03-15
@@ -373,6 +373,129 @@ Account Review This account has been reviewed over a 24 month period
 Account Review This account has been reviewed over a 12 month period
 `)
     expect(report.warnings.join(' ')).toContain('Some accounts may be missing')
+  })
+
+  it('flags dollar amounts that lost the dollar sign and does not rewrite them', () => {
+    const report = parseCreditReportInput(`EQUIFAX Credit Report
+Accounts
+MAPLE RIDGE VISA
+Account Number ****4412
+Balance 50
+Payment 5,269
+High Credit $5,000
+Rating Code R1
+`)
+    expect(report.tradelines[0]?.balance).toBe(50)
+    expect(report.tradelines[0]?.paymentAmount).toBe(5269)
+    expect(report.tradelines[0]?.checkNotes?.join(' ')).toContain('may be $0')
+    expect(report.tradelines[0]?.checkNotes?.join(' ')).toContain('may be $269')
+  })
+
+  it('leaves out a paid account with a closed date even when the balance is a small amount', () => {
+    const report = parseCreditReportInput(`EQUIFAX Credit Report
+Accounts
+CEDAR POINT AUTO
+Account Number ****7781
+Balance 50
+Closed 2024-02-01
+Payment $0
+Rating Code I1
+Narrative Account paid.
+`)
+    expect(report.tradelines[0]?.selectedByDefault).toBe(false)
+    expect(report.tradelines[0]?.paidOrClosed).toBe(true)
+    expect(report.tradelines[0]?.checkNotes?.join(' ')).toContain('Account paid')
+  })
+
+  it('flags a payment larger than the balance and high credit', () => {
+    const report = parseCreditReportInput(`EQUIFAX Credit Report
+Accounts
+MAPLE RIDGE VISA
+Account Number ****4412
+Balance $200
+High Credit $500
+Payment $900
+Rating Code R1
+`)
+    expect(report.tradelines[0]?.paymentAmount).toBe(900)
+    expect(report.tradelines[0]?.checkNotes?.join(' ')).toContain('larger than the balance')
+  })
+
+  it('reads historical delinquencies only from that row and ignores a bare letter', () => {
+    const report = parseCreditReportInput(`EQUIFAX Credit Report
+Accounts
+MAPLE RIDGE VISA
+Account Number ****4412
+Balance $0
+Payment $40
+Rating Code I1
+Last Payment 2016-08-22 I
+Historical Delinquencies (Date:Rate) 2021-05-28:9
+`)
+    expect(report.tradelines[0]?.historicalDelinquencies).toEqual([{ date: '2021-05-28', rate: 'I9' }])
+    expect(report.tradelines[0]?.historicalDelinquencies?.some((entry) => entry.date === '2016-08-22')).toBe(false)
+  })
+
+  it('does not warn that accounts are missing when each review is printed on two lines', () => {
+    const report = parseCreditReportInput(`EQUIFAX Credit Report
+Accounts
+MAPLE RIDGE VISA
+Account Number ****4412
+Balance $200
+Payment $25
+Rating Code R1
+Account Review
+This account has been reviewed over a 24 month period
+CEDAR POINT AUTO
+Account Number ****7781
+Balance $900
+Payment $40
+Rating Code I1
+Account Review
+This account has been reviewed overa2omonthperiod
+Page 1 of 2
+`)
+    expect(report.tradelines).toHaveLength(2)
+    expect(report.warnings.join(' ')).not.toContain('Some accounts may be missing')
+    expect(report.missingPages).toEqual([2])
+    expect(report.warnings.join(' ')).toContain('Missing printed pages: 2')
+  })
+
+  it('drops inquiries and secured loans from the displayed text', () => {
+    const redacted = redactCreditText(`Accounts
+Member Number 998877
+Inquiries
+2026-01-02 Member Number 445566 Phone 416-555-0199 SAMPLE LENDER
+Secured Loans
+VIN 1HGCM82633A000000 Amount $18,000
+`)
+    expect(redacted.text).not.toContain('445566')
+    expect(redacted.text).not.toContain('416-555-0199')
+    expect(redacted.text).not.toContain('1HGCM82633A000000')
+    expect(redacted.text).toContain('[inquiries removed]')
+    expect(redacted.text).toContain('[secured loans removed]')
+  })
+
+  it('describes a paid collection with a zero balance as paid', () => {
+    expect(collectionReportNote([{ lender: 'North Collections', balance: 0 }])).toContain(
+      'written off or sent to collections in the past, and is now paid',
+    )
+    expect(collectionReportNote([{ lender: 'North Collections', balance: 0 }])).toContain('lender will ask')
+    expect(collectionReportNote([{ lender: 'North Collections', balance: 850 }])).toContain('listed as a collection')
+  })
+
+  it('accepts a high-confidence crop score even when the page text missed it', () => {
+    const text = `EQUIFAX Credit Report
+Equifax Credit Score
+Accounts
+MAPLE RIDGE VISA
+Account Number ****4412
+Balance $200
+Payment $25
+Rating Code R1
+`
+    expect(parseCreditReportInput(text, 688, 95).creditScore).toBe(688)
+    expect(parseCreditReportInput(text, 688, 80).creditScore).toBe(0)
   })
 
   it('replaces per-line warnings with a short summary', () => {

@@ -9,6 +9,7 @@ import { productUsesCollateral } from '../lib/underwriting/collateral'
 import { isNonRealEstateProduct, PROVINCE_OPTIONS, withProductClosingFeeDefaults } from '../lib/underwriting/closingCostDefaults'
 import { exampleTierForFits } from '../lib/underwriting/lenderDirectory'
 import { detailsMissingMessage } from '../lib/caseReady'
+import { collectionReportNote } from '../lib/underwriting/creditReport'
 import { SAMPLE_PRESETS } from '../lib/underwriting/presets'
 import type { ApprovalCondition } from '../lib/underwriting/approvalConditions'
 import type {
@@ -484,7 +485,7 @@ function ResultStep({
       ) : null}
       {collections.length > 0 ? (
         <p className="rounded-[16px] border border-[#cbd5e1] p-4 text-[15px] text-[#0f2d5c]" data-testid="collection-note">
-          {collections.map((item) => item.lender).join(', ')} {collections.length === 1 ? 'is' : 'are'} listed as a collection on the credit report. A lender will ask about {collections.length === 1 ? 'it' : 'them'}, even if the monthly payment is left out of this estimate.
+          {collectionReportNote(collections)}
         </p>
       ) : null}
       <section className="rounded-[16px] bg-[#eff6ff] p-5">

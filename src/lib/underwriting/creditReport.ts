@@ -63,6 +63,7 @@ export type CreditTradeline = {
   incomplete?: boolean
   lenderNeedsCheck?: boolean
   ratingDescription?: string | null
+  checkNotes?: string[]
 }
 
 export type ParsedCreditReport = {
@@ -121,6 +122,8 @@ export function redactCreditText(text: string): { text: string; redacted: boolea
   let next = sin.text
   const before = next
   next = next.replace(/(?:personal information|employment)[\s\S]*?(?=\n\s*accounts\b)/gi, '[personal section removed]\n')
+  next = next.replace(/\n\s*inquiries\b[\s\S]*?(?=\n\s*(?:public records|secured loans|bank alerts|collections)\b|$)/gi, '\n[inquiries removed]\n')
+  next = next.replace(/\n\s*secured loans\b[\s\S]*?(?=\n\s*(?:public records|inquiries|bank alerts|collections)\b|$)/gi, '\n[secured loans removed]\n')
   next = next.replace(/\b(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b/g, '[phone redacted]')
   next = next.replace(/\b(?:birth\s*date|date\s*of\s*birth|dob)\b[^\n]*/gi, 'Birth Date [redacted]')
   next = next.replace(/\b(?:address|current address|former address|street)\b[^\n]*/gi, 'Address [redacted]')
@@ -999,13 +1002,33 @@ export function markLowConfidence(report: ParsedCreditReport, rawText = ''): Par
   }
 }
 
-export function parseCreditReportInput(rawText: string, confirmedScore?: number): ParsedCreditReport {
+export function collectionReportNote(items: { lender: string; balance: number | null }[]): string {
+  const paid = items.filter((item) => item.balance === 0)
+  const open = items.filter((item) => item.balance !== 0)
+  const sentences: string[] = []
+  if (open.length > 0) {
+    const names = open.map((item) => item.lender).join(', ')
+    sentences.push(`${names} ${open.length === 1 ? 'is' : 'are'} listed as a collection on the credit report.`)
+  }
+  if (paid.length > 0) {
+    const names = paid.map((item) => item.lender).join(', ')
+    sentences.push(
+      `${names} ${paid.length === 1 ? 'was' : 'were'} written off or sent to collections in the past, and ${paid.length === 1 ? 'is' : 'are'} now paid.`,
+    )
+  }
+  sentences.push(
+    `A lender will ask about ${items.length === 1 ? 'it' : 'them'}, even if the monthly payment is left out of this estimate.`,
+  )
+  return sentences.join(' ')
+}
+
+export function parseCreditReportInput(rawText: string, confirmedScore?: number, scoreConfidence?: number): ParsedCreditReport {
   const redacted = redactCreditText(rawText)
   const text = redacted.text.trim()
   if (!text) {
     return emptyReport(['Paste or upload a credit report before parsing.'])
   }
-  const equifax = looksLikeEquifaxConsumerReport(rawText) ? parseEquifaxConsumerReport(rawText, confirmedScore) : null
+  const equifax = looksLikeEquifaxConsumerReport(rawText) ? parseEquifaxConsumerReport(rawText, confirmedScore, scoreConfidence) : null
   const tabular = text.startsWith('{') || equifax ? null : parseTabularReport(text)
   const parsed = equifax
     ? equifax
@@ -1034,9 +1057,10 @@ function summarizeImportWarnings(warnings: string[], accountCount: number): stri
   if (noisy.length === 0 && warnings.length <= 2) return warnings
   const kept = warnings.filter((warning) => !/^Line \d+ was not recognized/.test(warning) && !/could not be read/.test(warning))
   const summary = accountCount > 0 ? `Read ${accountCount} account${accountCount === 1 ? '' : 's'}.` : 'No accounts were clear enough to review.'
-  const missing = kept.find((warning) => warning.includes('Some accounts may be missing'))
-  const short = [summary, ...kept.filter((warning) => warning !== summary && warning !== missing)].slice(0, 3)
-  return missing ? [...short, missing] : short
+  const missingAccounts = kept.find((warning) => warning.includes('Some accounts may be missing'))
+  const missingPages = kept.find((warning) => warning.includes('Missing printed pages'))
+  const short = [summary, ...kept.filter((warning) => warning !== summary && warning !== missingAccounts && warning !== missingPages)].slice(0, 3)
+  return [...short, missingPages, missingAccounts].filter((warning): warning is string => Boolean(warning))
 }
 
 export function selectedTradelineMonthlyDebt(report: ParsedCreditReport, selectedTradelineIds: string[]): number {

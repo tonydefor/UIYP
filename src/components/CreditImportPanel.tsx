@@ -90,9 +90,9 @@ export function CreditImportPanel({
       .reduce((sum, item) => sum + (item.monthlyPayment ?? 0), 0)
   }, [report, selectedIds])
 
-  function loadText(text: string, nextLabel: string, usedOcr: boolean, confirmedScore?: number) {
+  function loadText(text: string, nextLabel: string, usedOcr: boolean, confirmedScore?: number, scoreConfidence?: number) {
     const redacted = redactCreditText(text)
-    const parsed = parseCreditReportInput(text, confirmedScore)
+    const parsed = parseCreditReportInput(text, confirmedScore, scoreConfidence)
     const next = usedOcr ? markLowConfidence(parsed, redacted.text) : parsed
     setReport(next)
     setPreview(redacted.text)
@@ -106,7 +106,7 @@ export function CreditImportPanel({
     setBusy(true)
     setError(null)
     setStatus('Reading the file in this browser…')
-    const extracted = await extractCreditFile(file)
+    const extracted = await extractCreditFile(file, (message) => setStatus(message))
     setBusy(false)
     if (extracted.error) {
       setReport(null)
@@ -115,7 +115,7 @@ export function CreditImportPanel({
       setError(extracted.error)
       return
     }
-    loadText(extracted.text, file.name, extracted.usedOcr, extracted.confirmedScore)
+    loadText(extracted.text, file.name, extracted.usedOcr, extracted.confirmedScore, extracted.scoreConfidence)
     const parsed = parseCreditReportInput(extracted.text)
     if (parsed.tradelines.length === 0) {
       setError('We could read the file, but no accounts were clear enough to review.')
@@ -221,7 +221,7 @@ export function CreditImportPanel({
           </p>
           {busy ? (
             <div className="mt-4 rounded-[13px] border border-[#1d4ed8] bg-[#eff6ff] px-4 py-8 text-center">
-              <p className="text-[17px] font-semibold text-[#0f2d5c]">Reading your credit report…</p>
+              <p className="text-[17px] font-semibold text-[#0f2d5c]">{status ?? 'Reading your credit report…'}</p>
               <p className="mt-1 text-[13px] text-[#475569]">This stays on your device.</p>
             </div>
           ) : null}
@@ -249,7 +249,7 @@ export function CreditImportPanel({
           </p>
           <label className="block text-[13px] font-semibold text-[#0f2d5c]">
             {report.creditScore >= 300
-              ? `Using the imported score ${report.creditScore}. You can edit it.`
+              ? `The report's score ${report.creditScore} replaces the score you typed. You can edit it.`
               : `Score not found. Using the score already entered, ${input.borrower.creditScore || 'none'}. You can edit it.`}
             <input
               className={fieldClass}
@@ -272,7 +272,7 @@ export function CreditImportPanel({
           <div className="space-y-3">
             {[...report.tradelines].sort((left, right) => Number(Boolean(left.paidOrClosed)) - Number(Boolean(right.paidOrClosed))).map((item) => {
               const needsOpen = isDelinquent(item) || item.lowConfidenceFields.length > 0 || Boolean(item.suggestedRating) || item.status === 'collection' || Boolean(item.incomplete) || item.monthlyPayment === null
-              const collapsed = (Boolean(item.paidOrClosed) || (compactReview && !needsOpen)) && !item.incomplete && !editingIds.includes(item.id)
+              const collapsed = (Boolean(item.paidOrClosed) || (compactReview && !needsOpen)) && !item.incomplete && !(item.checkNotes && item.checkNotes.length > 0) && !editingIds.includes(item.id)
               if (collapsed) {
                 return (
                   <article key={item.id} className="rounded-[16px] border border-[#cbd5e1] p-4" data-testid="credit-account-card">
@@ -500,6 +500,9 @@ export function CreditImportPanel({
                   Include this account
                 </label>
                 {item.exclusionReason ? <p className="mt-1 text-[13px] text-[#475569]">{item.exclusionReason}</p> : null}
+                {(item.checkNotes ?? []).map((note) => (
+                  <p key={note} className="mt-1 text-[13px] font-semibold text-[#854d0e]">{note}</p>
+                ))}
                 {item.firstDelinquency ? <p className="mt-1 text-[13px] text-[#475569]">First delinquency {item.firstDelinquency}</p> : null}
                 {item.historicalDelinquencies && item.historicalDelinquencies.length > 0 ? (
                   <p className="mt-1 text-[13px] text-[#475569]">

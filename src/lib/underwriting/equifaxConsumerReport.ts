@@ -101,11 +101,44 @@ export function readEquifaxScoreCandidate(text: string): number {
   return 0
 }
 
-function readScore(text: string, confirmedScore?: number): number {
+function readScore(text: string, confirmedScore?: number, scoreConfidence?: number): number {
   const first = readEquifaxScoreCandidate(text)
-  if (confirmedScore && confirmedScore >= 300 && confirmedScore <= 900 && confirmedScore === first) return confirmedScore
+  if (confirmedScore && confirmedScore >= 300 && confirmedScore <= 900) {
+    if ((scoreConfidence ?? 0) >= 90 || confirmedScore === first) return confirmedScore
+  }
   if (!confirmedScore && first >= 300 && /^\s*\d{3}\s*$/m.test(text)) return first
   return 0
+}
+
+function amountReading(raw: string | undefined): { value: number | null; suspect: boolean; likely: number | null; shown: string } {
+  const shown = (raw ?? '').trim()
+  const value = money(shown || null)
+  if (value === null || /\$/.test(shown)) return { value, suspect: false, likely: null, shown }
+  const digits = shown.replace(/[^0-9]/g, '')
+  let likely: number | null = null
+  if (digits.startsWith('5') && digits.length >= 2) {
+    likely = digits === '50' ? 0 : Number(digits.slice(1))
+  }
+  return { value, suspect: true, likely, shown }
+}
+
+function isReviewContinuation(line: string): boolean {
+  return isAccountReviewLine(line) && !/account\s*review/i.test(line)
+}
+
+function countAccountReviews(text: string): number {
+  const lines = text.split('\n').map((line) => line.trim()).filter(Boolean)
+  let count = 0
+  let previousWasReview = false
+  for (const line of lines) {
+    if (!isAccountReviewLine(line)) {
+      previousWasReview = false
+      continue
+    }
+    if (!(previousWasReview && isReviewContinuation(line))) count += 1
+    previousWasReview = true
+  }
+  return count
 }
 
 function stripPageFurniture(text: string): string {
@@ -393,17 +426,23 @@ function splitAccounts(text: string): { lender: string; body: string; incomplete
 }
 
 function historicalEntries(block: string, prefix: string | null): { date: string; rate: string }[] {
-  return [...block.matchAll(/\b(20\d{2}-\d{2}-\d{2})\s*:\s*([RIOM]?[0-9OIl|]{1,2})\b/gi)].map((match) => {
-    const raw = match[2].toUpperCase().replace(/^0/, 'O').replace(/^[L|]/, 'I')
-    const rate = /^[RIOM][0-9]$/.test(raw) ? raw : prefix && /^[0-9]$/.test(raw.slice(-1)) ? `${prefix}${raw.slice(-1)}` : raw
-    return { date: match[1], rate }
-  })
+  const lines = block.split('\n')
+  const start = lines.findIndex((line) => /historical\s+delinquenc/i.test(line))
+  if (start < 0) return []
+  const row = lines.slice(start, start + 2).join(' ')
+  const entries: { date: string; rate: string }[] = []
+  for (const match of row.matchAll(/\b(20\d{2}-\d{2}-\d{2})\s*:\s*([RIOM]\s*[0-9]|[0-9])\b/gi)) {
+    const raw = match[2].toUpperCase().replace(/\s+/g, '')
+    if (/^[RIOM][0-9]$/.test(raw)) entries.push({ date: match[1], rate: raw })
+    else if (/^[0-9]$/.test(raw) && prefix) entries.push({ date: match[1], rate: `${prefix}${raw}` })
+  }
+  return entries
 }
 
-export function parseEquifaxConsumerReport(rawText: string, confirmedScore?: number): ParsedCreditReport {
+export function parseEquifaxConsumerReport(rawText: string, confirmedScore?: number, scoreConfidence?: number): ParsedCreditReport {
   const normalized = normalizeOcr(rawText)
   const missing = missingPages(normalized)
-  const score = readScore(normalized, confirmedScore)
+  const score = readScore(normalized, confirmedScore, scoreConfidence)
   const dateMatch = normalized.match(/request date\s+(\d{4}-\d{2}-\d{2})/i)
   const cleaned = stripPageFurniture(normalized)
   const blocks = splitAccounts(cleaned)
@@ -415,25 +454,49 @@ export function parseEquifaxConsumerReport(rawText: string, confirmedScore?: num
     const resolved = resolveRating(fields['rating code'] ?? '', description)
     const narrative = fields.narrative ?? ''
     const frequency = frequencyOf(`${narrative} ${description}`)
-    const paymentAmount = money(fields.payment ?? null)
-    const balance = money(fields.balance ?? null)
+    const paymentRead = amountReading(fields.payment)
+    const balanceRead = amountReading(fields.balance)
+    const highRead = amountReading(fields['high credit'])
+    const limitRead = amountReading(fields['credit limit'])
+    const pastDueRead = amountReading(fields['past due'])
+    const paymentAmount = paymentRead.value
+    const balance = balanceRead.value
     const closed = Boolean(readDate(fields.closed))
-    const paidOrClosed = balance === 0 && (closed || /paid/i.test(narrative) || resolved.rating.rating === 1)
+    const paidDespiteBalance = /account paid/i.test(narrative) && closed
+    const paidOrClosed = paidDespiteBalance || (balance === 0 && (closed || /paid/i.test(narrative) || resolved.rating.rating === 1))
     const monthlyPayment = paymentAmount === null ? null : monthlyFrom(paymentAmount, frequency ?? 'monthly')
     const type = typeOf(block.lender, description, resolved.rating.raw ? resolved.rating : resolved.suggested ?? resolved.rating)
     const history = historicalEntries(block.body, resolved.rating.prefix)
+    const checkNotes: string[] = []
+    const flagAmount = (label: string, reading: { value: number | null; suspect: boolean; likely: number | null; shown: string }) => {
+      if (!reading.suspect || reading.value === null) return
+      const likely = reading.likely === null ? '' : ` It may be $${reading.likely.toLocaleString('en-CA')}.`
+      checkNotes.push(`${label} was read as ${reading.shown} without a dollar sign.${likely} Check this amount.`)
+    }
+    flagAmount('Balance', balanceRead)
+    flagAmount('Payment', paymentRead)
+    flagAmount('High credit', highRead)
+    flagAmount('Credit limit', limitRead)
+    flagAmount('Past due', pastDueRead)
+    if (paidDespiteBalance && (balance ?? 0) > 0) {
+      checkNotes.push('The narrative says Account paid and a Closed date is present. This account is left out until you check the balance.')
+    }
+    const highCredit = highRead.value
+    if (paymentAmount !== null && balance !== null && paymentAmount > balance && (highCredit === null || paymentAmount > highCredit)) {
+      checkNotes.push('The payment is larger than the balance and high credit allow. Check this payment.')
+    }
     tradelines.push({
       id: `${type}:${block.lender.toLowerCase()}:${index}`,
       lender: block.lender,
       type,
       balance,
-      creditLimit: money(fields['credit limit'] ?? null) ?? undefined,
+      creditLimit: limitRead.value ?? undefined,
       monthlyPayment,
       paymentEstimated: false,
       status: resolved.rating.rating === 9 || resolved.suggested?.rating === 9 ? 'collection' : 'current',
       selectedByDefault: !paidOrClosed && type !== 'mortgage' && (balance ?? 0) > 0,
-      highCredit: money(fields['high credit'] ?? null),
-      pastDueAmount: money(fields['past due'] ?? null),
+      highCredit,
+      pastDueAmount: pastDueRead.value,
       late30Count: null,
       late60Count: null,
       late90Count: null,
@@ -447,14 +510,19 @@ export function parseEquifaxConsumerReport(rawText: string, confirmedScore?: num
       firstDelinquency: readDate(fields['first delinquency']),
       historicalDelinquencies: history,
       paidOrClosed,
-      exclusionReason: paidOrClosed ? 'Paid or closed with a $0 balance, so it is left out of monthly debts.' : null,
+      exclusionReason: paidOrClosed
+        ? paidDespiteBalance && (balance ?? 0) > 0
+          ? 'Account paid with a Closed date, so it is left out until the balance is checked.'
+          : 'Paid or closed with a $0 balance, so it is left out of monthly debts.'
+        : null,
       incomplete: block.incomplete,
       lenderNeedsCheck: block.lenderNeedsCheck,
       ratingDescription: description || null,
+      checkNotes,
     })
   })
 
-  const reviewCount = cleaned.split('\n').filter((line) => isAccountReviewLine(line)).length
+  const reviewCount = countAccountReviews(cleaned)
   const ratingRows = cleaned.split('\n').filter((line) => isRatingCodeRow(line)).length
   const doubled = blocks.some((block) => block.body.split('\n').filter((line) => isRatingCodeRow(line)).length > 1)
 

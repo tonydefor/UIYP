@@ -1,3 +1,4 @@
+import { collectionReportNote } from './creditReport'
 import type { UnderwritingInput, UnderwritingReport } from './types'
 
 export type ConditionCategory =
@@ -397,13 +398,12 @@ function profileConditions(input: UnderwritingInput): ApprovalCondition[] {
   }
 
   if ((input.creditCollections ?? []).length > 0) {
-    const names = (input.creditCollections ?? []).map((item) => item.lender).join(', ')
     items.push(
       condition(
         'profile.collection_account',
         'credit_debt',
         'Collection on the credit report',
-        `${names} ${((input.creditCollections ?? []).length === 1) ? 'is' : 'are'} listed as a collection. A lender will ask about ${((input.creditCollections ?? []).length === 1) ? 'it' : 'them'}, even if the monthly payment is left out of this estimate.`,
+        collectionReportNote(input.creditCollections ?? []),
         'Collection',
       ),
     )

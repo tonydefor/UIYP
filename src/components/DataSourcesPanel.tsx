@@ -76,9 +76,13 @@ export function DataSourcesPanel({
   const [tab, setTab] = useState<'policy' | 'import' | 'credit'>('policy')
   const [creditText, setCreditText] = useState('')
   const [creditLabel, setCreditLabel] = useState<string | null>(null)
+  const [creditScoreMeta, setCreditScoreMeta] = useState<{ score?: number; confidence?: number }>({})
   const [selectedTradelineIds, setSelectedTradelineIds] = useState<string[]>([])
   const [creditTarget, setCreditTarget] = useState<CreditApplyTarget>('borrower')
-  const creditReport = useMemo(() => (creditText.trim() ? parseCreditReportInput(creditText) : null), [creditText])
+  const creditReport = useMemo(
+    () => (creditText.trim() ? parseCreditReportInput(creditText, creditScoreMeta.score, creditScoreMeta.confidence) : null),
+    [creditText, creditScoreMeta],
+  )
   const [csvText, setCsvText] = useState('')
   const [summaryLabel, setSummaryLabel] = useState<string | null>(null)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
@@ -105,9 +109,10 @@ export function DataSourcesPanel({
     onApplyImport(applySelectedImportItems(input, selected, { grossUpNetPayroll }))
   }
 
-  function loadCreditReport(text: string, label: string) {
-    const parsed = parseCreditReportInput(text)
+  function loadCreditReport(text: string, label: string, confirmedScore?: number, scoreConfidence?: number) {
+    const parsed = parseCreditReportInput(text, confirmedScore, scoreConfidence)
     setCreditText(text)
+    setCreditScoreMeta({ score: confirmedScore, confidence: scoreConfidence })
     setCreditLabel(label)
     setSelectedTradelineIds(parsed.tradelines.filter((item) => item.selectedByDefault).map((item) => item.id))
   }
@@ -197,7 +202,7 @@ export function DataSourcesPanel({
                     loadCreditReport('', file.name)
                     return
                   }
-                  loadCreditReport(extracted.text, file.name)
+                  loadCreditReport(extracted.text, file.name, extracted.confirmedScore, extracted.scoreConfidence)
                 })
               }}
             />
