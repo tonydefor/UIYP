@@ -1,0 +1,158 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-latin-600-normal.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #0f2d5c;
+  --color-muted: #475569;
+  --color-paper: #ffffff;
+  --color-card: #ffffff;
+  --color-line: #cbd5e1;
+  --color-forest: #1d4ed8;
+  --color-forest-soft: #eff6ff;
+  --color-amber: #854d0e;
+  --color-amber-soft: #fffbeb;
+  --color-rose: #991b1b;
+  --color-rose-soft: #fef2f2;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: #fff;
+  color: #0f2d5c;
+  font-family: var(--font-sans);
+  overflow-x: clip;
+}
+
+:focus-visible {
+  outline: 2px solid #1d4ed8;
+  outline-offset: 2px;
+}
+
+button:disabled,
+input:disabled,
+select:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+@media (hover: hover) {
+  button:hover:not(:disabled) {
+    filter: brightness(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button,
+  summary,
+  input,
+  select {
+    transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+  }
+}
+
+h1,
+h2,
+h3,
+summary.font-serif {
+  color: #0f2d5c;
+  letter-spacing: -0.03em;
+}
+
+input,
+select,
+button {
+  font: inherit;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.broker-report-hidden {
+  display: none;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media print {
+  body {
+    background: #fff !important;
+    color: #000 !important;
+    font-family: "Inter", ui-sans-serif, system-ui, sans-serif !important;
+  }
+
+  .no-print,
+  .app-disclaimer {
+    display: none !important;
+  }
+
+  .broker-report-header {
+    display: block !important;
+  }
+
+  .broker-report,
+  .broker-report-hidden {
+    display: block !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    color: #000 !important;
+    padding: 0 !important;
+  }
+
+  .broker-report * {
+    color: #000 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .glossary-popover,
+  .glossary-modal,
+  .glossary-affordance {
+    display: none !important;
+  }
+
+  .glossary-trigger {
+    border: none !important;
+    text-decoration: none !important;
+  }
+}
