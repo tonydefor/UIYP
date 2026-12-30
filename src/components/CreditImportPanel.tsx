@@ -302,8 +302,8 @@ export function CreditImportPanel({
                       onChange={(event) => updateTradeline(item.id, { lender: event.target.value })}
                     />
                   </label>
-                  {item.incomplete ? (
-                    <p className="rounded-[20px] bg-[#fffbeb] px-3 py-1 text-[13px] font-semibold text-[#854d0e]">Incomplete account</p>
+                  {item.incomplete || item.lenderNeedsCheck ? (
+                    <p className="rounded-[20px] bg-[#fffbeb] px-3 py-1 text-[13px] font-semibold text-[#854d0e]">{item.lenderNeedsCheck ? 'Check this lender' : 'Incomplete account'}</p>
                   ) : isDelinquent(item) ? (
                     <p className="rounded-[20px] bg-[#fef2f2] px-3 py-1 text-[13px] font-semibold text-[#991b1b]">
                       <span aria-hidden="true">!</span> Late or past due

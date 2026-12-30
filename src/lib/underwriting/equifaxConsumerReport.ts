@@ -140,8 +140,72 @@ function isCreditorLine(line: string): boolean {
   return /^[A-Z0-9][A-Z0-9 .,&'/-]{2,}$/.test(trimmed) && /[A-Z]/.test(trimmed)
 }
 
+function lettersOnly(value: string): string {
+  return value.toLowerCase().replace(/[^a-z]/g, '')
+}
+
+function editDistance(left: string, right: string): number {
+  const rows = Array.from({ length: left.length + 1 }, (_, index) => index)
+  for (let column = 1; column <= right.length; column += 1) {
+    let previous = rows[0]
+    rows[0] = column
+    for (let row = 1; row <= left.length; row += 1) {
+      const current = rows[row]
+      const cost = left[row - 1] === right[column - 1] ? 0 : 1
+      rows[row] = Math.min(rows[row] + 1, rows[row - 1] + 1, previous + cost)
+      previous = current
+    }
+  }
+  return rows[left.length]
+}
+
+function fuzzyLabel(line: string, label: string, maxDistance: number): boolean {
+  const words = line.toLowerCase().replace(/[^a-z\s]/g, ' ').trim().split(/\s+/).filter(Boolean)
+  const target = lettersOnly(label)
+  for (let index = 0; index < words.length; index += 1) {
+    const joined = lettersOnly(words.slice(index, index + label.split(' ').length).join(''))
+    if (joined && editDistance(joined, target) <= maxDistance) return true
+  }
+  return false
+}
+
 function isAccountNumberLine(line: string): boolean {
-  return /^[!:.\s]*account\s+number\b/i.test(line)
+  if (/rating\s+code\s+description|account\s+history|account\s+review/i.test(line)) return false
+  const account = fuzzyLabel(line, 'account number', 2)
+  const member = fuzzyLabel(line, 'member number', 2)
+  const accountLike = /accou?n|accnt/i.test(line.replace(/[^a-z]/gi, ''))
+  return account || (member && accountLike && /\*{2,}|\d{3,}/.test(line))
+}
+
+function isFieldRow(line: string): boolean {
+  if (/rating\s+code\s+description|account\s+history|account\s+review/i.test(line)) return false
+  return (
+    isAccountNumberLine(line) ||
+    isRatingCodeRow(line) ||
+    /^(?:balance|opened|payment|actual payment|date of account|credit limit|high credit|member number|association code|phone|closed|last payment|past due|narrative)\b/i.test(line)
+  )
+}
+
+function isAccountReviewLine(line: string): boolean {
+  return /account\s*review/i.test(line) || /has been reviewed/i.test(line) || /reviewed\s+over/i.test(line)
+}
+
+function isRatingCodeRow(line: string): boolean {
+  if (/description|history|review/i.test(line)) return false
+  return fuzzyLabel(line, 'rating code', 1) || /^rating\s+code\b/i.test(line)
+}
+
+function lenderFromPrevious(line: string | undefined): { lender: string; needsCheck: boolean } {
+  if (!line || isAccountNumberLine(line) || isAccountReviewLine(line) || isRatingCodeRow(line)) {
+    return { lender: 'Lender not readable', needsCheck: true }
+  }
+  const cleaned = cleanLender(line)
+  const letters = cleaned.replace(/[^A-Za-z]/g, '')
+  const upper = letters.replace(/[^A-Z]/g, '').length
+  if (cleaned.length >= 3 && cleaned.length <= 40 && letters.length > 0 && upper / letters.length >= 0.6) {
+    return { lender: cleaned, needsCheck: true }
+  }
+  return { lender: 'Lender not readable', needsCheck: true }
 }
 
 function isJunkLine(line: string): boolean {
@@ -237,17 +301,23 @@ function typeOf(lender: string, description: string, rating: CreditRatingCode): 
   return 'other'
 }
 
-function splitAccounts(text: string): { lender: string; body: string; incomplete: boolean }[] {
+function splitAccounts(text: string): { lender: string; body: string; incomplete: boolean; lenderNeedsCheck: boolean }[] {
   const lines = text.split('\n').map((line) => line.trim()).filter((line) => line && !isJunkLine(line))
   const start = lines.findIndex((line) => /^accounts$/i.test(line))
   const slice = start >= 0 ? lines.slice(start + 1) : lines
-  const blocks: { lender: string; body: string; incomplete: boolean }[] = []
-  let current: { lender: string; lines: string[]; incomplete: boolean } | null = null
+  const blocks: { lender: string; body: string; incomplete: boolean; lenderNeedsCheck: boolean }[] = []
+  let current: { lender: string; lines: string[]; incomplete: boolean; lenderNeedsCheck: boolean } | null = null
   let inHistory = false
+  let afterReview = false
 
   const flush = () => {
     if (current && current.lines.length > 0) {
-      blocks.push({ lender: current.lender, body: current.lines.join('\n'), incomplete: current.incomplete })
+      blocks.push({
+        lender: current.lender,
+        body: current.lines.join('\n'),
+        incomplete: current.incomplete,
+        lenderNeedsCheck: current.lenderNeedsCheck,
+      })
     }
     current = null
   }
@@ -262,37 +332,64 @@ function splitAccounts(text: string): { lender: string; body: string; incomplete
     if (isCreditorLine(line) && nextLines.some((item) => isAccountNumberLine(item))) {
       flush()
       inHistory = false
-      current = { lender: cleanLender(line), lines: [line], incomplete: false }
+      afterReview = false
+      current = { lender: cleanLender(line), lines: [line], incomplete: false, lenderNeedsCheck: false }
       continue
     }
-    if (/^account history\b/i.test(line)) inHistory = true
-    const startsAccount = !inHistory && isAccountNumberLine(line)
+    if (isAccountReviewLine(line)) {
+      if (current) current.lines.push(line)
+      flush()
+      inHistory = false
+      afterReview = true
+      continue
+    }
+    if (/^account history\b/i.test(line) || fuzzyLabel(line, 'account history', 2)) inHistory = true
+    const startsAccount = isAccountNumberLine(line)
+    if (afterReview && current === null && (startsAccount || isFieldRow(line))) {
+      const previous = lenderFromPrevious(slice[index - 1])
+      current = { lender: previous.lender, lines: [line], incomplete: true, lenderNeedsCheck: true }
+      afterReview = false
+      inHistory = false
+      continue
+    }
     const repeatedField = !inHistory && /^(?:rating code(?!\s+description)|balance|opened)\b/i.test(line)
     const fragmentStart = !inHistory && /^(?:payment|actual payment|date of account|credit limit|high credit)\b/i.test(line)
     const currentHas = (label: RegExp) => Boolean(current?.lines.some((item) => label.test(item)))
-    if (startsAccount && current && currentHas(/account\s+number/i)) {
+    if (startsAccount && current && current.lines.some((item) => isAccountNumberLine(item))) {
       flush()
-      current = { lender: 'Lender not readable', lines: [line], incomplete: true }
+      const previous = lenderFromPrevious(slice[index - 1])
+      current = { lender: previous.lender, lines: [line], incomplete: true, lenderNeedsCheck: true }
       continue
     }
     if (repeatedField && current && currentHas(/^(?:rating code|balance|opened)\b/i) && currentHas(new RegExp(`^${line.match(/^(?:rating code|balance|opened)/i)?.[0] ?? 'rating code'}\\b`, 'i'))) {
       flush()
-      current = { lender: 'Lender not readable', lines: [line], incomplete: true }
+      current = { lender: 'Lender not readable', lines: [line], incomplete: true, lenderNeedsCheck: true }
       continue
     }
     if (!current && (startsAccount || fragmentStart || /^(?:balance|rating code)\b/i.test(line))) {
-      current = { lender: 'Lender not readable', lines: [line], incomplete: true }
+      const previous = lenderFromPrevious(slice[index - 1])
+      current = { lender: previous.lender, lines: [line], incomplete: true, lenderNeedsCheck: true }
       continue
     }
     if (fragmentStart && current && currentHas(/^(?:payment|rating code|balance)\b/i) && currentHas(/account\s+number|balance|rating code/i) && !currentHas(/account\s+number/i) === false && currentHas(/rating code/i)) {
       flush()
-      current = { lender: 'Lender not readable', lines: [line], incomplete: true }
+      current = { lender: 'Lender not readable', lines: [line], incomplete: true, lenderNeedsCheck: true }
       continue
     }
     if (current) current.lines.push(line)
   }
   flush()
-  return blocks
+  return blocks.flatMap((block) => {
+    const lines = block.body.split('\n')
+    const ratingIndexes = lines.map((line, index) => (isRatingCodeRow(line) ? index : -1)).filter((index) => index >= 0)
+    if (ratingIndexes.length < 2) return [block]
+    const splitAt = lines.findIndex((line, index) => index > ratingIndexes[0] && (isAccountNumberLine(line) || isRatingCodeRow(line) || /^(?:balance|opened|payment)\b/i.test(line)))
+    if (splitAt < 0) return [block]
+    return [
+      { ...block, body: lines.slice(0, splitAt).join('\n') },
+      { lender: 'Lender not readable', body: lines.slice(splitAt).join('\n'), incomplete: true, lenderNeedsCheck: true },
+    ]
+  })
 }
 
 function historicalEntries(block: string, prefix: string | null): { date: string; rate: string }[] {
@@ -352,9 +449,14 @@ export function parseEquifaxConsumerReport(rawText: string, confirmedScore?: num
       paidOrClosed,
       exclusionReason: paidOrClosed ? 'Paid or closed with a $0 balance, so it is left out of monthly debts.' : null,
       incomplete: block.incomplete,
+      lenderNeedsCheck: block.lenderNeedsCheck,
       ratingDescription: description || null,
     })
   })
+
+  const reviewCount = cleaned.split('\n').filter((line) => isAccountReviewLine(line)).length
+  const ratingRows = cleaned.split('\n').filter((line) => isRatingCodeRow(line)).length
+  const doubled = blocks.some((block) => block.body.split('\n').filter((line) => isRatingCodeRow(line)).length > 1)
 
   const warnings: string[] = []
     if (score === 0) warnings.push('The credit score was not found. The score already entered will be kept.')
@@ -366,6 +468,9 @@ export function parseEquifaxConsumerReport(rawText: string, confirmedScore?: num
     )
   }
   if (missing.length > 0) warnings.push(`Missing printed pages: ${missing.join(', ')}.`)
+  if (doubled || (reviewCount > 0 && reviewCount !== tradelines.length) || (ratingRows > 0 && ratingRows !== tradelines.length)) {
+    warnings.push('Some accounts may be missing.')
+  }
 
   const revolving = tradelines.filter((item) => item.type === 'credit_card' || item.type === 'line_of_credit')
   const totalRevolvingBalance = roundCents(revolving.reduce((sum, item) => sum + (item.balance ?? 0), 0))

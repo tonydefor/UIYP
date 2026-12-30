@@ -61,6 +61,7 @@ export type CreditTradeline = {
   paidOrClosed?: boolean
   exclusionReason?: string | null
   incomplete?: boolean
+  lenderNeedsCheck?: boolean
   ratingDescription?: string | null
 }
 
@@ -1033,7 +1034,9 @@ function summarizeImportWarnings(warnings: string[], accountCount: number): stri
   if (noisy.length === 0 && warnings.length <= 2) return warnings
   const kept = warnings.filter((warning) => !/^Line \d+ was not recognized/.test(warning) && !/could not be read/.test(warning))
   const summary = accountCount > 0 ? `Read ${accountCount} account${accountCount === 1 ? '' : 's'}.` : 'No accounts were clear enough to review.'
-  return [summary, ...kept.filter((warning) => warning !== summary)].slice(0, 3)
+  const missing = kept.find((warning) => warning.includes('Some accounts may be missing'))
+  const short = [summary, ...kept.filter((warning) => warning !== summary && warning !== missing)].slice(0, 3)
+  return missing ? [...short, missing] : short
 }
 
 export function selectedTradelineMonthlyDebt(report: ParsedCreditReport, selectedTradelineIds: string[]): number {

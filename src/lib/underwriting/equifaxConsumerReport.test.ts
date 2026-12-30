@@ -289,6 +289,92 @@ VIN 1HGCM82633A000000`)
     expect(redacted.text).not.toContain('456')
   })
 
+  it('does not attach a swallowed 9-rated account to the previous clean lender', () => {
+    const report = parseCreditReportInput(`EQUIFAX Credit Report
+Accounts
+CLEAN LENDER
+Account Number ****111
+Member Number AAA
+Balance $100
+Payment $10
+Rating Code R1
+Account History
+Account Review This account has been reviewed over a 24 month period
+| ACME CARD SERVICES
+ACCOUNE Number ****123 Member Number X Phone X
+Balance $900
+Payment $40
+Rating Code I9
+Historical Delinquencies (Date:Rate) 2021-05-28:I9
+Account Review This account has been reviewed overa2omonthperiod
+~ AoCD |
+: Account Number ****456 Member Number Y Phone Y !
+Balance $200
+Payment $20
+Rating Code R1
+Account Review This account has been reviewed over a 12 month period
+`)
+    expect(report.tradelines).toHaveLength(3)
+    expect(report.tradelines[0]?.lender).toBe('CLEAN LENDER')
+    expect(report.tradelines[0]?.historicalDelinquencies ?? []).toEqual([])
+    expect(report.tradelines[0]?.ratingCode.raw).toBe('R1')
+    expect(report.tradelines[1]?.ratingCode.raw).toBe('I9')
+    expect(report.tradelines[1]?.historicalDelinquencies?.[0]?.rate).toBe('I9')
+    expect(report.tradelines[1]?.lender).toBe('ACME CARD SERVICES')
+    expect(report.tradelines[2]?.lender).toBe('AoCD')
+    expect(report.tradelines[2]?.lenderNeedsCheck).toBe(true)
+  })
+
+  it('does not treat rating descriptions or history headings as account starts', () => {
+    const report = parseCreditReportInput(`EQUIFAX Credit Report
+Accounts
+CLEAN LENDER
+Account Number ****111
+Member Number AAA
+Balance $100
+Payment $10
+Rating Code R1
+Rating Code Description Paid as agreed
+Account History
+Historical Delinquencies (Date:Rate)
+Account Review This account has been reviewed over a 24 month period
+`)
+    expect(report.tradelines).toHaveLength(1)
+    expect(report.tradelines[0]?.lender).toBe('CLEAN LENDER')
+  })
+
+  it('splits a block that contains two rating code rows', () => {
+    const report = parseCreditReportInput(`EQUIFAX Credit Report
+Accounts
+CLEAN LENDER
+Account Number ****111
+Balance $100
+Payment $10
+Rating Code R1
+Balance $900
+Payment $40
+Rating Code I9
+`)
+    expect(report.tradelines.length).toBeGreaterThan(1)
+    expect(report.tradelines[0]?.ratingCode.raw).toBe('R1')
+    expect(report.tradelines.some((item) => item.ratingCode.raw === 'I9')).toBe(true)
+    expect(report.tradelines.every((item) => item.ratingCode.raw !== 'R1' || item.balance === 100)).toBe(true)
+  })
+
+  it('warns when account review or rating-code counts disagree with parsed accounts', () => {
+    const report = parseCreditReportInput(`EQUIFAX Credit Report
+Accounts
+CLEAN LENDER
+Account Number ****111
+Balance $100
+Payment $10
+Rating Code R1
+Account Review This account has been reviewed over a 24 month period
+Account Review This account has been reviewed over a 12 month period
+`)
+    expect(report.warnings.join(' ')).toContain('Some accounts may be missing')
+  })
+
   it('replaces per-line warnings with a short summary', () => {
     const report = parseCreditReportInput('Equifax Canada\nCredit score: 700\nthis line is not a tradeline\nVisa | credit_card | balance 100 | payment 10')
     expect(report.warnings.some((warning) => /^Line \d+ was not recognized/.test(warning))).toBe(false)
