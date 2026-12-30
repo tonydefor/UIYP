@@ -23,6 +23,7 @@ import type { CreditApplyTarget } from '../lib/underwriting/creditReport'
 import type { DetectedRecurringItem } from '../lib/underwriting/bankImport'
 import type { CriteriaOverrides, LenderCriteriaProvider } from '../lib/underwriting/providers'
 import type { UnderwritingInput } from '../lib/underwriting/types'
+import { extractCreditFile } from '../lib/creditFileExtract'
 import { NumberField } from './fields'
 import { TermCluster, TermLabel } from './TermTooltip'
 
@@ -185,13 +186,19 @@ export function DataSourcesPanel({
             <span className="mb-1 block font-medium">Upload .json or .txt</span>
             <input
               type="file"
-              accept=".json,.txt,application/json,text/plain"
+              accept=".json,.txt,.pdf,.docx,.doc,.png,.jpg,.jpeg,.webp,application/json,text/plain,application/pdf,image/*"
               onChange={(event) => {
                 const file = event.target.files?.[0]
                 if (!file) {
                   return
                 }
-                void file.text().then((text) => loadCreditReport(text, file.name))
+                void extractCreditFile(file).then((extracted) => {
+                  if (extracted.error) {
+                    loadCreditReport('', file.name)
+                    return
+                  }
+                  loadCreditReport(extracted.text, file.name)
+                })
               }}
             />
           </label>

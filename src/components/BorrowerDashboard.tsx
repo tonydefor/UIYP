@@ -23,6 +23,9 @@ import type {
   VehicleCondition,
 } from '../lib/underwriting/types'
 import { ApprovalConditionsCard } from './ApprovalConditionsCard'
+import { CollateralPanel } from './CollateralPanel'
+import { CreditImportPanel } from './CreditImportPanel'
+import { DebtPayoutPanel } from './DebtPayoutPanel'
 import { NumberField, SelectField } from './fields'
 import { useGlossary } from './glossary-context'
 import { LenderBadgeRow } from './LenderBadges'
@@ -93,6 +96,7 @@ export function BorrowerDashboard({
   return (
     <BorrowerInput
       input={input}
+      report={report}
       activePreset={activePreset}
       onChange={onChange}
       onSwitchProduct={onSwitchProduct}
@@ -104,6 +108,7 @@ export function BorrowerDashboard({
 
 function BorrowerInput({
   input,
+  report,
   activePreset,
   onChange,
   onSwitchProduct,
@@ -111,6 +116,7 @@ function BorrowerInput({
   onSeeResult,
 }: {
   input: UnderwritingInput
+  report: UnderwritingReport
   activePreset: string
   onChange: (input: UnderwritingInput) => void
   onSwitchProduct: (kind: ProductKind) => void
@@ -772,6 +778,19 @@ function BorrowerInput({
             title="Add your details for the printable summary"
             onChange={onChange}
           />
+          <details className="rounded-xl border border-blue-100 bg-white p-4">
+            <summary className="cursor-pointer text-base font-bold tracking-tight text-blue-950">Import your credit report</summary>
+            <div className="mt-3">
+              <CreditImportPanel input={input} onApply={onChange} compact />
+            </div>
+          </details>
+          <details className="rounded-xl border border-blue-100 bg-white p-4">
+            <summary className="cursor-pointer text-base font-bold tracking-tight text-blue-950">Debts being paid out</summary>
+            <div className="mt-3">
+              <DebtPayoutPanel input={input} report={report} onChange={onChange} />
+            </div>
+          </details>
+          <CollateralPanel input={input} report={report} onChange={onChange} />
         </div>
 
         <button
@@ -830,6 +849,15 @@ function BorrowerResult({
           ))}
         </dl>
         <p className="mx-auto mt-6 max-w-xl text-sm leading-6 text-slate-700">{borrowerNextStepTip(report, levers)}</p>
+        {report.debtPayout.items.length > 0 ? (
+          <p className="mx-auto mt-3 max-w-xl text-sm text-slate-700" data-testid="borrower-payout-summary">
+            Debts being paid out:{' '}
+            {report.debtPayout.items.some((item) => item.balance === null) && report.debtPayout.totalPayoutBalance === 0
+              ? 'balance unknown'
+              : report.debtPayout.totalPayoutBalance.toLocaleString('en-CA', { style: 'currency', currency: 'CAD' })}
+            . Debt share {report.debtPayout.before.tdsPercent.toFixed(1)}% before, {report.debtPayout.after.tdsPercent.toFixed(1)}% after.
+          </p>
+        ) : null}
       </section>
 
       {exampleTier ? (

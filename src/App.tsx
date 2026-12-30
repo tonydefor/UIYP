@@ -4,7 +4,10 @@ import { AmortizationMatrix } from './components/AmortizationMatrix'
 import { ApprovalConditionsCard } from './components/ApprovalConditionsCard'
 import { Assumptions } from './components/Assumptions'
 import { BorrowerDashboard } from './components/BorrowerDashboard'
+import { CollateralPanel } from './components/CollateralPanel'
 import { ClosingCostsPanel } from './components/ClosingCostsPanel'
+import { CreditImportPanel } from './components/CreditImportPanel'
+import { DebtPayoutPanel } from './components/DebtPayoutPanel'
 import { DataSourcesPanel } from './components/DataSourcesPanel'
 import { BrokerReport } from './components/BrokerReport'
 import { InputForm } from './components/InputForm'
@@ -340,6 +343,31 @@ export default function App() {
                   current === defaultScenarioName(input, presetName) ? defaultScenarioName(next) : current,
                 )
                 resetWhatIf()
+              }}
+            />
+            <CreditImportPanel
+              input={input}
+              onApply={(next) => {
+                setActivePreset('')
+                setInput(next)
+                resetWhatIf()
+              }}
+            />
+            <DebtPayoutPanel
+              input={input}
+              report={report}
+              onChange={(next) => {
+                setActivePreset('')
+                setInput(next)
+                resetWhatIf()
+              }}
+            />
+            <CollateralPanel
+              input={input}
+              report={report}
+              onChange={(next) => {
+                setActivePreset('')
+                setInput(next)
               }}
             />
           </div>

@@ -342,6 +342,60 @@ function profileConditions(input: UnderwritingInput): ApprovalCondition[] {
     )
   }
 
+  const paidOut = (input.debts ?? []).filter((item) => item.paidOut)
+  if (paidOut.length > 0) {
+    items.push(
+      condition(
+        'profile.debt_payout_statement',
+        'credit_debt',
+        'Payout Statement for Debts Being Paid Out',
+        'Current payout statement, including per-diem interest, for each debt marked as being paid out.',
+        'Paid out',
+      ),
+      condition(
+        'profile.debt_payout_proof',
+        'credit_debt',
+        'Proof the Paid-Out Account Is Paid and Closed',
+        'Proof that each paid-out account was paid, and closed where the lender requires the account to be closed.',
+        'Paid out',
+      ),
+    )
+  }
+
+  const extraCollateral = (input.collateral ?? []).filter((asset) => asset.sourceOfTruth === 'additional')
+  if (extraCollateral.length > 0) {
+    items.push(
+      condition(
+        'profile.collateral_appraisal',
+        'property_collateral',
+        'Collateral Appraisal or Valuation',
+        'Appraisal, valuation, or statement supporting the estimated value of each additional pledged asset.',
+        'Collateral',
+      ),
+      condition(
+        'profile.collateral_ownership',
+        'property_collateral',
+        'Proof of Ownership or Registration',
+        'Ownership, registration, or title documents for each additional pledged asset.',
+        'Collateral',
+      ),
+      condition(
+        'profile.collateral_insurance',
+        'property_collateral',
+        'Collateral Insurance',
+        'Insurance binder covering each additional pledged asset, naming the lender where required.',
+        'Collateral',
+      ),
+      condition(
+        'profile.collateral_lien_search',
+        'property_collateral',
+        'Collateral Lien Search',
+        'Lien search showing balances still owing on each additional pledged asset.',
+        'Collateral',
+      ),
+    )
+  }
+
   if (input.borrower.creditScore < CREDIT_REVIEW_SCORE) {
     items.push(
       condition(

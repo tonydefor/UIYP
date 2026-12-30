@@ -341,6 +341,20 @@ export function formatBrokerSummaryText(
     `Primary credit score: ${Math.round(input.borrower.creditScore)}`,
     `Effective credit score: ${Math.round(report.incomeBreakdown.effectiveCreditScore)}`,
     `Monthly debt obligations: ${formatCadExact(input.borrower.monthlyOtherDebts)}`,
+    ...(report.debtPayout.items.length > 0
+      ? [
+          `Debts being paid out: ${formatCadExact(report.debtPayout.totalPayoutBalance)}`,
+          `Debt share before payout: ${formatPercent(report.debtPayout.before.tdsPercent)}`,
+          `Debt share after payout: ${formatPercent(report.debtPayout.after.tdsPercent)}`,
+        ]
+      : []),
+    ...(report.collateral.applicable
+      ? [
+          `Collateral value: ${formatCad(report.collateral.totalValue)}`,
+          `Collateral liens still owing: ${formatCad(report.collateral.totalLiens)}`,
+          `Collateral net equity: ${formatCad(report.collateral.netEquity)}`,
+        ]
+      : []),
     `A-tier qualifying income: ${formatCad(report.incomeBreakdown.aTierAnnualIncome)}`,
     `B-tier qualifying income: ${formatCad(report.incomeBreakdown.bTierAnnualIncome)}`,
   )

@@ -1,4 +1,5 @@
 import { coSignerAnnualIncome, coSignerMonthlyObligations, effectiveCreditScore } from './coSigner'
+import { itemizedOtherDebts } from './debts'
 import { computeRentalPortfolioImpact } from './rental'
 import { computeSelfEmployedQualifyingIncome } from './selfEmployed'
 import type {
@@ -53,5 +54,6 @@ export function tierMonthlyIncome(input: UnderwritingInput, tier: LenderTierId):
 
 export function tierMonthlyDebts(input: UnderwritingInput): number {
   const rental = computeRentalPortfolioImpact(input.rentalProperties, input.rentalIncomeMethod)
-  return Math.max(0, input.borrower.monthlyOtherDebts) + rental.monthlyDebtAdd + coSignerMonthlyObligations(input)
+  const otherDebts = itemizedOtherDebts(input) ?? Math.max(0, input.borrower.monthlyOtherDebts)
+  return otherDebts + rental.monthlyDebtAdd + coSignerMonthlyObligations(input)
 }

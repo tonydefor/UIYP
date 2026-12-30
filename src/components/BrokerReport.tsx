@@ -116,6 +116,20 @@ export function BrokerReport({
           <Row label="Primary credit score" value={String(Math.round(input.borrower.creditScore))} />
           <Row label="Effective credit score" value={String(Math.round(report.incomeBreakdown.effectiveCreditScore))} />
           <Row label="Monthly debt obligations" value={formatCadExact(input.borrower.monthlyOtherDebts)} />
+          {report.debtPayout.items.length > 0 ? (
+            <>
+              <Row label="Debts being paid out" value={formatCadExact(report.debtPayout.totalPayoutBalance)} />
+              <Row label="Debt share before payout" value={formatPercent(report.debtPayout.before.tdsPercent)} />
+              <Row label="Debt share after payout" value={formatPercent(report.debtPayout.after.tdsPercent)} />
+            </>
+          ) : null}
+          {report.collateral.applicable ? (
+            <>
+              <Row label="Collateral value" value={formatCad(report.collateral.totalValue)} />
+              <Row label="Collateral liens still owing" value={formatCad(report.collateral.totalLiens)} />
+              <Row label="Collateral net equity" value={formatCad(report.collateral.netEquity)} />
+            </>
+          ) : null}
           <Row label="A-tier qualifying income" value={formatCad(report.incomeBreakdown.aTierAnnualIncome)} />
           <Row label="B-tier qualifying income" value={formatCad(report.incomeBreakdown.bTierAnnualIncome)} />
           {input.borrower.employmentStatus === 'salaried' ? (

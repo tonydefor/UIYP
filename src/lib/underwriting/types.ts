@@ -245,6 +245,56 @@ export type ClosingCostsReport = {
   note: string
 }
 
+export type DebtKind = 'revolving' | 'installment' | 'mortgage' | 'housing' | 'other'
+
+export type DebtSource = 'manual' | 'credit_import' | 'bank_import' | 'existing_mortgage' | 'collateral_lien'
+
+export type PayoutFunding = 'loan_proceeds' | 'borrower_funds'
+
+/** One liability that can be counted in debt service or marked as being paid out. */
+export type DebtItem = {
+  id: string
+  label: string
+  kind: DebtKind
+  monthlyPayment: number
+  /** Null when the balance was not provided. Never guessed as zero. */
+  balance: number | null
+  /** True when this payment is already inside the GDS housing numerator. */
+  countsInGds: boolean
+  /** True when this payment is inside the TDS debt numerator before any payout. */
+  includedInDebtService: boolean
+  paidOut: boolean
+  payoutFunding: PayoutFunding | null
+  source: DebtSource
+  /** Stable key used so a second credit-file import replaces the same tradeline. */
+  importKey?: string
+}
+
+export type CollateralKind = 'real_estate' | 'vehicle' | 'cash_gic_investments' | 'equipment' | 'other'
+
+export type PropertyOccupancy = 'owner_occupied' | 'rental' | 'second_home' | ''
+
+export type CollateralAsset = {
+  id: string
+  kind: CollateralKind
+  description: string
+  estimatedValue: number
+  lienBalance: number
+  lienMonthlyPayment: number | null
+  /** Debt id whose payout also clears this lien. */
+  lienDebtId?: string
+  propertyType?: string
+  occupancy?: PropertyOccupancy
+  address?: string
+  vehicleYear?: number | null
+  make?: string
+  model?: string
+  odometerKm?: number | null
+  vin?: string
+  /** Primary property and vehicle values stay on the existing product inputs. */
+  sourceOfTruth: 'property' | 'vehicle' | 'additional'
+}
+
 export type UnderwritingInput = {
   borrower: BorrowerProfile
   /** Optional. Stays in the browser and is omitted from the report when blank. */
@@ -255,6 +305,10 @@ export type UnderwritingInput = {
   rentalProperties: RentalProperty[]
   rentalIncomeMethod: RentalIncomeMethod
   closingCosts: ClosingCostInputs
+  /** Itemized debts. When omitted, monthlyOtherDebts stays the single debt total. */
+  debts?: DebtItem[]
+  /** Extra pledged assets. The subject property or vehicle stays on the existing inputs. */
+  collateral?: CollateralAsset[]
 }
 
 export type StressTestSummary = {
@@ -377,6 +431,37 @@ export type ConsumerCreditSummary = {
   note: string
 }
 
+export type RatioSnapshot = {
+  gdsPercent: number
+  tdsPercent: number
+  monthlyHousingCosts: number
+  monthlyOtherDebts: number
+}
+
+export type DebtPayoutSummary = {
+  items: DebtItem[]
+  totalPayoutBalance: number
+  proceedsPayoutBalance: number
+  borrowerFundedPayoutBalance: number
+  monthlyDebtRemoved: number
+  monthlyHousingRemoved: number
+  requestedAmount: number
+  proceedsShortfall: number
+  before: RatioSnapshot
+  after: RatioSnapshot
+}
+
+export type CollateralSummary = {
+  applicable: boolean
+  assets: CollateralAsset[]
+  totalValue: number
+  totalLiens: number
+  netEquity: number
+  /** Illustrative loan plus remaining liens, divided by pledged value. Not a lender advance rate. */
+  loanToValuePercent: number | null
+  note: string
+}
+
 export type UnderwritingReport = {
   input: UnderwritingInput
   employmentNote: string
@@ -392,4 +477,6 @@ export type UnderwritingReport = {
   borrowingPower: TierBorrowingPower[]
   tiers: LenderTierResult[]
   warnings: string[]
+  debtPayout: DebtPayoutSummary
+  collateral: CollateralSummary
 }

@@ -1,6 +1,7 @@
+import { replaceImportedDebts } from './debts'
 import { cloneUnderwritingInput } from './scenarios'
 import type { CreditBureauId } from './providers/creditBureau'
-import type { UnderwritingInput } from './types'
+import type { DebtItem, UnderwritingInput } from './types'
 
 export const CREDIT_SAMPLE_DATA_LABEL = 'Illustrative Sample Data (local only, no live credit pull)'
 export const REVOLVING_PAYMENT_RATE = 0.03
@@ -23,6 +24,14 @@ export type CreditTradelineStatus =
   | 'consumer_proposal'
   | 'bankruptcy'
 
+export type CreditFieldConfidence = 'high' | 'low' | 'unknown'
+
+export type CreditRatingCode = {
+  raw: string | null
+  prefix: 'R' | 'I' | 'O' | 'M' | null
+  rating: number | null
+}
+
 export type CreditTradeline = {
   id: string
   lender: string
@@ -33,6 +42,14 @@ export type CreditTradeline = {
   paymentEstimated: boolean
   status: CreditTradelineStatus
   selectedByDefault: boolean
+  highCredit: number | null
+  pastDueAmount: number | null
+  late30Count: number | null
+  late60Count: number | null
+  late90Count: number | null
+  paymentHistory: string | null
+  ratingCode: CreditRatingCode
+  lowConfidenceFields: string[]
 }
 
 export type ParsedCreditReport = {
@@ -62,8 +79,64 @@ type RawTradeline = {
   type?: unknown
   balance?: unknown
   creditLimit?: unknown
+  highCredit?: unknown
   monthlyPayment?: unknown
+  pastDueAmount?: unknown
+  late30Count?: unknown
+  late60Count?: unknown
+  late90Count?: unknown
+  paymentHistory?: unknown
+  ratingCode?: unknown
   status?: unknown
+}
+
+const EMPTY_RATING: CreditRatingCode = { raw: null, prefix: null, rating: null }
+
+export function redactSin(text: string): { text: string; redacted: boolean } {
+  const pattern = /\b\d{3}[-\s]?\d{3}[-\s]?\d{3}\b/g
+  const redacted = pattern.test(text)
+  pattern.lastIndex = 0
+  return {
+    text: text.replace(pattern, '[SIN redacted]'),
+    redacted,
+  }
+}
+
+export function parseRatingCode(value: unknown): CreditRatingCode {
+  const text = String(value ?? '').toUpperCase()
+  const match = text.match(/\b([RIOM])\s*-?\s*([0-9])\b/)
+  if (!match) {
+    return EMPTY_RATING
+  }
+  return {
+    raw: `${match[1]}${match[2]}`,
+    prefix: match[1] as CreditRatingCode['prefix'],
+    rating: Number(match[2]),
+  }
+}
+
+export function ratingCodeMeaning(code: CreditRatingCode): string {
+  if (!code.prefix || code.rating === null) {
+    return 'Rating code was not readable.'
+  }
+  const kind =
+    code.prefix === 'R'
+      ? 'Revolving'
+      : code.prefix === 'I'
+        ? 'Installment'
+        : code.prefix === 'O'
+          ? 'Open'
+          : 'Mortgage'
+  if (code.rating === 0) {
+    return `${kind} account, too new to rate.`
+  }
+  if (code.rating === 1) {
+    return `${kind} account, paid as agreed.`
+  }
+  if (code.rating === 9) {
+    return `${kind} account, written off or placed for collection.`
+  }
+  return `${kind} account, ${code.rating} payments past due.`
 }
 
 const TRADELINE_TYPES: CreditTradelineType[] = [
@@ -278,7 +351,15 @@ function buildTradeline(raw: RawTradeline, index: number, warnings: string[]): C
     ? roundCents(Math.max(0, balance) * REVOLVING_PAYMENT_RATE)
     : Math.max(0, explicitPayment ?? 0)
   const creditLimit = asNumber(raw.creditLimit) ?? undefined
-  const status = normalizeStatus(raw.status)
+  const highCredit = asNumber(raw.highCredit)
+  const pastDueAmount = asNumber(raw.pastDueAmount)
+  const late30Count = asNumber(raw.late30Count)
+  const late60Count = asNumber(raw.late60Count)
+  const late90Count = asNumber(raw.late90Count)
+  const paymentHistory = typeof raw.paymentHistory === 'string' && raw.paymentHistory.trim() ? raw.paymentHistory.trim() : null
+  const ratingCode = parseRatingCode(raw.ratingCode ?? raw.status)
+  const status = normalizeStatus(raw.status ?? ratingCode.raw)
+  const lowConfidenceFields: string[] = []
 
   return {
     id: `${type}:${lender.toLowerCase()}:${index}`,
@@ -290,6 +371,14 @@ function buildTradeline(raw: RawTradeline, index: number, warnings: string[]): C
     paymentEstimated,
     status,
     selectedByDefault: type !== 'mortgage' && monthlyPayment > 0,
+    highCredit: highCredit === null ? (creditLimit ?? null) : Math.max(0, highCredit),
+    pastDueAmount: pastDueAmount === null ? null : Math.max(0, pastDueAmount),
+    late30Count: late30Count === null ? null : Math.max(0, late30Count),
+    late60Count: late60Count === null ? null : Math.max(0, late60Count),
+    late90Count: late90Count === null ? null : Math.max(0, late90Count),
+    paymentHistory,
+    ratingCode,
+    lowConfidenceFields,
   }
 }
 
@@ -487,18 +576,124 @@ function parsePlainTextReport(rawText: string): ParsedCreditReport {
   )
 }
 
+function looksLikeDocumentReport(text: string): boolean {
+  return /creditor\s*:/i.test(text) || /\brating\s*(code)?\s*:/i.test(text) || /\b[RIOM][0-9]\b/.test(text)
+}
+
+function fieldValue(block: string, labels: string[]): string | null {
+  for (const label of labels) {
+    const match = block.match(
+      new RegExp(
+        `${label}\\s*[:=]\\s*([^\\n]+?)(?=\\s+(?:creditor|lender|account type|type|credit limit|high credit|limit|balance|monthly payment|payment|past due|past-due amount|amount past due|30 days late|60 days late|90 days late|payment history|history|rating code|rating|status)\\s*[:=]|\\s*$)`,
+        'im',
+      ),
+    )
+    if (match?.[1]) {
+      return match[1].trim()
+    }
+  }
+  return null
+}
+
+function parseDocumentReport(rawText: string): ParsedCreditReport {
+  const warnings: string[] = []
+  const bureau = normalizeBureau(rawText)
+  if (!bureau) {
+    warnings.push('Bureau name was not recognized. Equifax Canada was assumed for this local parse.')
+  }
+  const scoreMatch = rawText.match(/(?:credit\s*)?score\s*[:=]?\s*(\d{3})/i)
+  const creditScore = scoreMatch ? Number(scoreMatch[1]) : 0
+  if (!scoreMatch || creditScore < 300 || creditScore > 900) {
+    warnings.push('A 3-digit credit score between 300 and 900 was not found.')
+  }
+  const dateMatch = rawText.match(/\b(20\d{2}-\d{2}-\d{2})\b/)
+  const blocks = rawText.split(/(?=creditor\s*:)/i).filter((block) => /creditor\s*:/i.test(block))
+  const tradelines: CreditTradeline[] = []
+
+  for (const block of blocks) {
+    const lender = fieldValue(block, ['creditor', 'lender'])
+    const balanceText = fieldValue(block, ['balance'])
+    const balance = balanceText ? asNumber(balanceText.replace(/[^0-9.,-]/g, '')) : null
+    if (!lender || balance === null) {
+      warnings.push('A tradeline was skipped because the creditor or balance could not be read.')
+      continue
+    }
+    const paymentText = fieldValue(block, ['monthly payment', 'payment'])
+    const limitText = fieldValue(block, ['credit limit', 'limit', 'high credit'])
+    const built = buildTradeline(
+      {
+        lender,
+        type: fieldValue(block, ['account type', 'type']) ?? lender,
+        balance,
+        creditLimit: limitText ? asNumber(limitText.replace(/[^0-9.,-]/g, '')) ?? undefined : undefined,
+        highCredit: fieldValue(block, ['high credit']),
+        monthlyPayment: paymentText ? asNumber(paymentText.replace(/[^0-9.,-]/g, '')) ?? undefined : undefined,
+        pastDueAmount: fieldValue(block, ['past due', 'past-due amount', 'amount past due']),
+        late30Count: fieldValue(block, ['30 days late', 'late 30', '30-day late']),
+        late60Count: fieldValue(block, ['60 days late', 'late 60', '60-day late']),
+        late90Count: fieldValue(block, ['90 days late', 'late 90', '90-day late']),
+        paymentHistory: fieldValue(block, ['payment history', 'history']),
+        ratingCode: fieldValue(block, ['rating code', 'rating', 'payment rating']),
+        status: fieldValue(block, ['status']) ?? fieldValue(block, ['rating code', 'rating']),
+      },
+      tradelines.length,
+      warnings,
+    )
+    if (built) {
+      tradelines.push(built)
+    }
+  }
+
+  if (tradelines.length === 0) {
+    warnings.push('No tradelines were recognized in the document text.')
+  }
+
+  return summarizeTradelines(
+    bureau ?? 'equifax_ca',
+    dateMatch?.[1] ?? '',
+    creditScore >= 300 && creditScore <= 900 ? creditScore : 0,
+    tradelines,
+    rawText,
+    warnings,
+  )
+}
+
+export function markLowConfidence(report: ParsedCreditReport): ParsedCreditReport {
+  return {
+    ...report,
+    tradelines: report.tradelines.map((item) => ({
+      ...item,
+      lowConfidenceFields: [
+        'balance',
+        'creditLimit',
+        'monthlyPayment',
+        'pastDueAmount',
+        'ratingCode',
+        'paymentHistory',
+      ],
+    })),
+    warnings: [...report.warnings, 'This file was read with local OCR, so amounts and rating codes may need a check.'],
+  }
+}
+
 export function parseCreditReportInput(rawText: string): ParsedCreditReport {
-  const text = rawText.trim()
+  const redacted = redactSin(rawText)
+  const text = redacted.text.trim()
   if (!text) {
     return emptyReport(['Paste or upload a credit report before parsing.'])
   }
-  if (/\b\d{3}[-\s]?\d{3}[-\s]?\d{3}\b/.test(text)) {
-    return emptyReport(['This local parser does not accept Social Insurance Numbers or other sensitive identifiers.'])
+  const parsed = text.startsWith('{')
+    ? parseJsonReport(text)
+    : looksLikeDocumentReport(text)
+      ? parseDocumentReport(text)
+      : parsePlainTextReport(text)
+  if (!redacted.redacted) {
+    return parsed
   }
-  if (text.startsWith('{')) {
-    return parseJsonReport(text)
+  return {
+    ...parsed,
+    warnings: [...parsed.warnings, 'A Social Insurance Number was found and removed. It was not stored or shown.'],
   }
-  return parsePlainTextReport(text)
 }
 
 export function selectedTradelineMonthlyDebt(report: ParsedCreditReport, selectedTradelineIds: string[]): number {
@@ -523,13 +718,30 @@ export function applyCreditReportToProfile(
     next.borrower.coSigner = {
       ...next.borrower.coSigner,
       enabled: true,
-      creditScore,
+      creditScore: creditScore || next.borrower.coSigner.creditScore,
       monthlyDebtObligations: monthlyDebt,
     }
     return next
   }
 
-  next.borrower.creditScore = creditScore
+  if (creditScore >= 300) {
+    next.borrower.creditScore = creditScore
+  }
   next.borrower.monthlyOtherDebts = monthlyDebt
-  return next
+  const imported: DebtItem[] = report.tradelines
+    .filter((item) => selectedTradelineIds.includes(item.id))
+    .map((item) => ({
+      id: `credit:${item.type}:${item.lender.toLowerCase()}`,
+      label: item.lender,
+      kind: item.type === 'credit_card' || item.type === 'line_of_credit' ? 'revolving' : item.type === 'mortgage' ? 'mortgage' : 'installment',
+      monthlyPayment: item.monthlyPayment,
+      balance: item.balance,
+      countsInGds: false,
+      includedInDebtService: item.type !== 'mortgage',
+      paidOut: false,
+      payoutFunding: null,
+      source: 'credit_import',
+      importKey: `${item.type}:${item.lender.toLowerCase()}`,
+    }))
+  return replaceImportedDebts(next, imported)
 }

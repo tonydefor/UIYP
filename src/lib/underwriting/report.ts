@@ -41,6 +41,9 @@ import {
 } from './consumerCredit'
 import { scoreConsumerTiers } from './consumerScoring'
 import { computeRentalPortfolioImpact } from './rental'
+import { summarizeCollateral } from './collateral'
+import { debtPayoutSummary, paidOutHousingReduction } from './debts'
+import type { RatioSnapshot } from './types'
 import { publicCanadianBenchmarkProvider } from './providers'
 import type { LenderCriteriaProvider } from './providers'
 import { scoreLenderTiers } from './scoring'
@@ -277,7 +280,10 @@ export function buildUnderwritingReport(
     product.product === 'line_of_credit' && product.security === 'unsecured'
       ? revolvingQualifyingPayment
       : 0
+  const housingBeforePayout = housing
+  const housingAfterPayout = Math.max(0, housing - paidOutHousingReduction(input, existingQualifyingPayment))
   const qualifyingDebtPayments = qualifyingDebtsBase + unsecuredLocPayment + consumerDebtPayment
+  const housingForRatios = housingAfterPayout
 
   const ratios: RatioBreakdown = {
     grossAnnualIncome: annualIncome,
@@ -298,11 +304,11 @@ export function buildUnderwritingReport(
       isConsumerProduct(product) || (product.product === 'line_of_credit' && product.security === 'unsecured')
         ? 0
         : includedCondoFees(property.monthlyCondoFees),
-    monthlyHousingCosts: roundCents(housing),
+    monthlyHousingCosts: roundCents(housingForRatios),
     monthlyOtherDebts: qualifyingDebtsBase,
     monthlyQualifyingDebtPayments: roundCents(qualifyingDebtPayments),
-    gdsPercent: gdsPercent(housing, monthlyIncome),
-    tdsPercent: tdsPercent(housing, qualifyingDebtPayments, monthlyIncome),
+    gdsPercent: gdsPercent(housingForRatios, monthlyIncome),
+    tdsPercent: tdsPercent(housingForRatios, qualifyingDebtPayments, monthlyIncome),
   }
 
   const bTierRatios: TierRatioSnapshot = {
@@ -310,8 +316,8 @@ export function buildUnderwritingReport(
     grossAnnualIncome: incomeBreakdown.bTierAnnualIncome,
     grossMonthlyIncome: bTierMonthlyIncome,
     monthlyQualifyingDebtPayments: roundCents(qualifyingDebtPayments),
-    gdsPercent: gdsPercent(housing, bTierMonthlyIncome),
-    tdsPercent: tdsPercent(housing, qualifyingDebtPayments, bTierMonthlyIncome),
+    gdsPercent: gdsPercent(housingForRatios, bTierMonthlyIncome),
+    tdsPercent: tdsPercent(housingForRatios, qualifyingDebtPayments, bTierMonthlyIncome),
   }
 
   const securedDrawn =
@@ -356,7 +362,7 @@ export function buildUnderwritingReport(
     qualifyingMonthlyPayment: ratios.qualifyingMonthlyPayment,
   }
 
-  const closingCosts = computeClosingCosts({
+  const closingCostsBase = computeClosingCosts({
     product,
     propertyValue: property.propertyValue,
     closingCosts: input.closingCosts,
@@ -443,6 +449,44 @@ export function buildUnderwritingReport(
       input.selfEmployed.noaYear2Net > 0,
   }, provider)
 
+  const beforeDebts = (input.debts ?? []).map((item) => ({ ...item, paidOut: false, payoutFunding: null }))
+  const beforeInput = { ...input, debts: input.debts ? beforeDebts : input.debts, borrower: { ...input.borrower } }
+  const beforeOther = input.debts && input.debts.length > 0
+    ? tierMonthlyDebts(beforeInput)
+    : qualifyingDebtsBase
+  const beforeSnapshot: RatioSnapshot = {
+    gdsPercent: gdsPercent(housingBeforePayout, monthlyIncome),
+    tdsPercent: tdsPercent(housingBeforePayout, beforeOther + unsecuredLocPayment + consumerDebtPayment, monthlyIncome),
+    monthlyHousingCosts: roundCents(housingBeforePayout),
+    monthlyOtherDebts: beforeOther,
+  }
+  const afterSnapshot: RatioSnapshot = {
+    gdsPercent: ratios.gdsPercent,
+    tdsPercent: ratios.tdsPercent,
+    monthlyHousingCosts: ratios.monthlyHousingCosts,
+    monthlyOtherDebts: ratios.monthlyOtherDebts,
+  }
+  const debtPayout = debtPayoutSummary(input, beforeSnapshot, afterSnapshot)
+  const closingCosts = {
+    ...closingCostsBase,
+    totalCashToClose: closingCostsBase.applicable
+      ? roundCents(closingCostsBase.totalCashToClose + debtPayout.borrowerFundedPayoutBalance)
+      : closingCostsBase.totalCashToClose,
+  }
+  const collateral = summarizeCollateral(
+    input,
+    product.product === 'mortgage' || product.product === 'vehicle_loan' ? loanAmount : revolvingAmount || loanAmount,
+  )
+  const warnings = buildWarnings(input, equity, ratios)
+  if (debtPayout.proceedsShortfall > 0) {
+    warnings.push(
+      `The requested amount is short by ${debtPayout.proceedsShortfall.toFixed(2)} for debts paid out from this loan.`,
+    )
+  }
+  if (debtPayout.items.some((item) => item.balance === null)) {
+    warnings.push('A debt marked paid out has no balance, so the payout total does not include it.')
+  }
+
   return {
     input,
     employmentNote: employmentBenchmarkNote(borrower.employmentStatus),
@@ -457,6 +501,8 @@ export function buildUnderwritingReport(
     maxEstimatedMortgageATier,
     borrowingPower,
     tiers,
-    warnings: buildWarnings(input, equity, ratios),
+    warnings,
+    debtPayout,
+    collateral,
   }
 }
