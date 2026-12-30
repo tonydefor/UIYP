@@ -2,6 +2,7 @@ import type { ApprovalCondition } from '../lib/underwriting/approvalConditions'
 import { BROKER_SUMMARY_DISCLAIMER, formatGeneratedAt, productLabel } from '../lib/underwriting/scenarios'
 import { formatCad, formatCadExact, formatPercent, formatRate } from '../lib/underwriting/format'
 import { formatPersonalDetailsLines } from '../lib/underwriting/personalDetails'
+import { qualifyingIncomeCopy } from '../lib/underwriting/qualifyingIncomeCopy'
 import type { FitStatus, UnderwritingReport } from '../lib/underwriting/types'
 import { ApprovalConditionsCard } from './ApprovalConditionsCard'
 import { TermLabel } from './TermTooltip'
@@ -72,6 +73,7 @@ export function BrokerReport({
   sampleData = false,
 }: BrokerReportProps) {
   const { input } = report
+  const income = qualifyingIncomeCopy(report)
   const ltv = report.equity.combinedLtvPercent ?? report.equity.ltvPercent
   const pti = report.consumerCredit?.ptiPercent ?? null
 
@@ -133,8 +135,11 @@ export function BrokerReport({
               <Row label="Collateral net equity" value={formatCad(report.collateral.netEquity)} />
             </>
           ) : null}
-          <Row label="A-tier qualifying income" value={formatCad(report.incomeBreakdown.aTierAnnualIncome)} />
-          <Row label="B-tier qualifying income" value={formatCad(report.incomeBreakdown.bTierAnnualIncome)} />
+          <Row label="Qualifying income used in the ratios" value={formatCad(income.annualUsedInRatios)} />
+          {income.breakdown ? <Row label="Income sources" value={income.breakdown} /> : null}
+          {income.bTierNote ? <Row label="B-tier qualifying income used in the ratios" value={formatCad(report.bTierRatios.grossMonthlyIncome * 12)} /> : null}
+          <Row label="A-tier employment income" value={formatCad(report.incomeBreakdown.aTierAnnualIncome)} />
+          <Row label="B-tier employment income" value={formatCad(report.incomeBreakdown.bTierAnnualIncome)} />
           {input.borrower.employmentStatus === 'salaried' ? (
             <Row label="Salaried primary income" value={formatCad(input.borrower.primaryGrossAnnualIncome)} />
           ) : report.incomeBreakdown.selfEmployed ? (

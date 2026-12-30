@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { type ApprovalCondition, type ConditionCategory } from '../lib/underwriting/approvalConditions'
 import { glossaryIdsForLabel } from '../lib/underwriting/glossary'
 import { TermTooltip } from './TermTooltip'
@@ -20,6 +21,7 @@ type ApprovalConditionsCardProps = {
   onCheckAll: () => void
   onReset: () => void
   compact?: boolean
+  footer?: ReactNode
 }
 
 export function ApprovalConditionsCard({
@@ -30,6 +32,7 @@ export function ApprovalConditionsCard({
   onCheckAll,
   onReset,
   compact = false,
+  footer,
 }: ApprovalConditionsCardProps) {
   const checked = new Set(checkedIds)
   const checkedCount = conditions.filter((item) => checked.has(item.id)).length
@@ -150,6 +153,7 @@ export function ApprovalConditionsCard({
         })}
       </ul>
       )}
+      {footer}
     </section>
   )
 }

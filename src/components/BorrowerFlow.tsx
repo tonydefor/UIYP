@@ -485,7 +485,7 @@ function ResultStep({
         <p className="text-[11px] font-bold tracking-[0.06em] text-[#1d4ed8]">ONE HELPFUL TIP</p>
         <p className="mt-2 text-[15px] text-[#1e293b]">{borrowerNextStepTip(report, levers)}</p>
       </section>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className={exampleTier ? 'grid gap-4 sm:grid-cols-2' : 'grid gap-4'}>
         {exampleTier ? (
           <section className="rounded-[16px] border border-[#cbd5e1] p-5">
             <h3 className="text-[17px] font-semibold">Example lenders</h3>
@@ -493,22 +493,22 @@ function ResultStep({
             <LenderBadgeRow tier={exampleTier} />
           </section>
         ) : null}
-        <div>
-          <ApprovalConditionsCard
-            conditions={visibleConditions}
-            checkedIds={checkedConditionIds}
-            idPrefix="borrower"
-            compact
-            onToggle={onToggleCondition}
-            onCheckAll={onCheckAllConditions}
-            onReset={onResetConditions}
-          />
-          {conditions.length > 4 ? (
-            <button type="button" className="mt-2 text-[13px] font-semibold text-[#1d4ed8]" onClick={() => setShowAllDocuments((open) => !open)}>
-              {showAllDocuments ? 'Show fewer' : 'Show all'}
-            </button>
-          ) : null}
-        </div>
+        <ApprovalConditionsCard
+          conditions={visibleConditions}
+          checkedIds={checkedConditionIds}
+          idPrefix="borrower"
+          compact
+          onToggle={onToggleCondition}
+          onCheckAll={onCheckAllConditions}
+          onReset={onResetConditions}
+          footer={
+            conditions.length > 4 ? (
+              <button type="button" className="mt-3 text-[13px] font-semibold text-[#1d4ed8]" onClick={() => setShowAllDocuments((open) => !open)}>
+                {showAllDocuments ? 'Show fewer' : 'Show all'}
+              </button>
+            ) : null
+          }
+        />
       </div>
       <details className="rounded-[12px] border border-[#cbd5e1] px-3 py-2">
         <summary className="cursor-pointer text-[13px] font-semibold text-[#1d4ed8]">Guideline references</summary>

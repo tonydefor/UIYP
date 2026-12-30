@@ -3,6 +3,7 @@ import { exampleTierForFits, lendersForTier } from '../lib/underwriting/lenderDi
 import { productLabel } from '../lib/underwriting/scenarios'
 import type { UnderwritingInput, UnderwritingReport } from '../lib/underwriting/types'
 import { caseReady } from '../lib/caseReady'
+import { qualifyingIncomeCopy } from '../lib/underwriting/qualifyingIncomeCopy'
 import { TermTooltip } from './TermTooltip'
 
 type UnderwriterOverviewProps = {
@@ -39,6 +40,7 @@ export function UnderwriterOverview({ input, report, sampleName, onPrint, onBack
   })
   const lenders = tier ? lendersForTier(tier).slice(0, 3) : []
   const rate = 'contractAnnualRate' in input.product ? input.product.contractAnnualRate : input.product.contractRate
+  const income = qualifyingIncomeCopy(report)
   const summary = ready
     ? `${sampleName ?? productLabel(input.product)} · ${input.closingCosts.province}`
     : 'Enter income, credit score, and the loan amounts before this view can estimate a result.'
@@ -105,10 +107,16 @@ export function UnderwriterOverview({ input, report, sampleName, onPrint, onBack
           </div>
           <section className="rounded-[16px] bg-[#f8fafc] p-[18px]">
             <h3 className="text-[17px] font-semibold text-[#0f2d5c]">Case assumptions</h3>
-            <p className="mt-2 text-[15px] text-[#1e293b]">
-              {formatCad(input.borrower.primaryGrossAnnualIncome)} gross annual income · {formatCadExact(input.borrower.monthlyOtherDebts)} monthly debt · {(rate * 100).toFixed(2)}% example rate
+            <p className="mt-2 text-[15px] text-[#1e293b]" data-testid="case-assumptions-income">
+              {income.headline} · {formatCadExact(input.borrower.monthlyOtherDebts)} monthly debt · {(rate * 100).toFixed(2)}% example rate
               {input.product.product === 'mortgage' ? ` · ${input.product.amortizationYears}-year amortization` : ''}
             </p>
+            {income.breakdown ? (
+              <p className="mt-1 text-[13px] text-[#475569]">{income.breakdown}</p>
+            ) : null}
+            {income.bTierNote ? (
+              <p className="mt-1 text-[13px] text-[#475569]">{income.bTierNote}</p>
+            ) : null}
             <p className="mt-1 text-[13px] text-[#475569]">
               Illustrative estimate based on public Canadian guidelines, not a formal lender approval.
             </p>

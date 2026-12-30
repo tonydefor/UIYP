@@ -1,6 +1,7 @@
 import { buildApprovalConditions, formatApprovalConditionsMarkdown } from './approvalConditions'
 import { formatCad, formatCadExact, formatPercent, formatRate } from './format'
 import { formatPersonalDetailsLines } from './personalDetails'
+import { qualifyingIncomeCopy } from './qualifyingIncomeCopy'
 import { publicCanadianBenchmarkProvider } from './providers'
 import type { LenderCriteriaProvider } from './providers'
 import { buildUnderwritingReport } from './report'
@@ -355,8 +356,13 @@ export function formatBrokerSummaryText(
           `Collateral net equity: ${formatCad(report.collateral.netEquity)}`,
         ]
       : []),
-    `A-tier qualifying income: ${formatCad(report.incomeBreakdown.aTierAnnualIncome)}`,
-    `B-tier qualifying income: ${formatCad(report.incomeBreakdown.bTierAnnualIncome)}`,
+    `Qualifying income used in the ratios: ${formatCad(report.ratios.grossMonthlyIncome * 12)}`,
+    ...(qualifyingIncomeCopy(report).breakdown
+      ? [`Income sources: ${qualifyingIncomeCopy(report).breakdown}`]
+      : []),
+    ...(qualifyingIncomeCopy(report).bTierNote ? [qualifyingIncomeCopy(report).bTierNote!] : []),
+    `A-tier employment income: ${formatCad(report.incomeBreakdown.aTierAnnualIncome)}`,
+    `B-tier employment income: ${formatCad(report.incomeBreakdown.bTierAnnualIncome)}`,
   )
 
   if (input.borrower.employmentStatus === 'salaried') {
