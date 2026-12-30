@@ -75,10 +75,33 @@ describe('borrower and underwriter views', () => {
     expect(container.textContent).not.toContain('GDS')
   })
 
-  it('shows a plain result after the guided steps', () => {
+  it('keeps a fresh mortgage empty until the borrower enters the amounts', () => {
     act(() => {
       buttonByText(container, 'Mortgage').click()
     })
+    const price = container.querySelector('#borrower-value') as HTMLInputElement
+    const income = container.querySelector('#borrower-income') as HTMLInputElement
+    expect(price.value).toBe('')
+    expect(income.value).toBe('')
+    expect(container.textContent).not.toContain('Sample data')
+    act(() => {
+      buttonByText(container, 'Continue').click()
+    })
+    expect(container.textContent).toContain('Enter the home price or value')
+    expect(container.querySelector('[data-testid="borrower-result"]')).toBeNull()
+  })
+
+  it('shows a plain result after a sample is loaded', () => {
+    act(() => {
+      buttonByText(container, 'Try a sample').click()
+    })
+    act(() => {
+      buttonByText(container, 'First-time condo buyer').click()
+    })
+    act(() => {
+      buttonByText(container, 'Mortgage').click()
+    })
+    expect(container.textContent).toContain('Sample data')
     act(() => {
       buttonByText(container, 'Continue').click()
     })
@@ -96,6 +119,7 @@ describe('borrower and underwriter views', () => {
     expect(result?.textContent).toContain('You are likely approved')
     expect(result?.textContent).toContain('Illustrative estimate based on public Canadian guidelines')
     expect(result?.textContent).toContain('Purchase power')
+    expect(result?.textContent).toContain('Sample data')
     expect(container.textContent).not.toContain('Lender Options')
   })
 
@@ -113,8 +137,9 @@ describe('borrower and underwriter views', () => {
       buttonByText(container, 'Underwriter View').click()
     })
 
-    expect(container.textContent).toContain('Lender Options')
-    expect(container.textContent).toContain('See the underwriting math')
+    expect(container.textContent).toContain('Underwriter View')
+    expect(container.textContent).toContain('No estimate yet')
+    expect(container.textContent).not.toContain('NaN')
     const underwriterIncome = container.querySelector('#primary-income')
     expect((underwriterIncome as HTMLInputElement).value).toBe('151000')
 

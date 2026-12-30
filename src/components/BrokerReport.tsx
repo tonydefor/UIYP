@@ -40,6 +40,7 @@ type BrokerReportProps = {
   onCopy: () => void
   onExport: () => void
   onClose: () => void
+  sampleData?: boolean
 }
 
 function Row({ label, value }: { label: string; value: string }) {
@@ -68,6 +69,7 @@ export function BrokerReport({
   onCopy,
   onExport,
   onClose,
+  sampleData = false,
 }: BrokerReportProps) {
   const { input } = report
   const ltv = report.equity.combinedLtvPercent ?? report.equity.ltvPercent
@@ -101,6 +103,7 @@ export function BrokerReport({
       </div>
       <div className="mt-3">
         <p className="text-sm font-medium">Your borrowing estimate</p>
+        {sampleData ? <p className="mt-2 text-sm font-semibold">Sample data</p> : null}
         <p className="mt-2 text-sm">Scenario: {name}</p>
         <p className="text-sm">Generated: {formatGeneratedAt(generatedAt)}</p>
         <p className="text-sm">Product: {productLabel(input.product)}</p>

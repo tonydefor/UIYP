@@ -64,6 +64,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {borrower.employmentStatus === 'salaried' ? (
             <NumberField
+              blankZero
               id="primary-income"
               label="Your yearly income, before tax"
               prefix="$"
@@ -74,6 +75,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
             />
           ) : null}
           <NumberField
+            blankZero
             id="co-income"
             label="Partner's yearly income, before tax"
             prefix="$"
@@ -84,6 +86,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
           />
           <div>
             <NumberField
+              blankZero
               id="credit"
               label="Credit score"
               step={1}
@@ -92,12 +95,15 @@ export function InputForm({ input, onChange }: InputFormProps) {
               onChange={(creditScore) => updateBorrower({ creditScore })}
               hint="A number from your credit report, usually between 300 and 900."
             />
+            {borrower.creditScore >= 300 ? (
             <p className="mt-1 text-xs font-medium text-forest">
               {creditBand(borrower.creditScore).label}
               <span className="font-normal text-muted"> — {creditBand(borrower.creditScore).note}</span>
             </p>
+            ) : null}
           </div>
           <NumberField
+            blankZero
             id="debts"
             label="Your other monthly payments"
             prefix="$"
@@ -336,6 +342,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
           <h3 className="text-sm font-medium text-ink">The home</h3>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <NumberField
+              blankZero
               id="value"
               label="Home price or value"
               hint="What you expect to pay, or what the home is worth today."
@@ -345,6 +352,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
               onChange={(propertyValue) => updateProperty({ propertyValue })}
             />
             <NumberField
+              blankZero
               id="tax"
               label="Property tax each month"
               prefix="$"
@@ -353,6 +361,7 @@ export function InputForm({ input, onChange }: InputFormProps) {
               onChange={(monthlyPropertyTax) => updateProperty({ monthlyPropertyTax })}
             />
             <NumberField
+              blankZero
               id="heat"
               label="Heating each month"
               prefix="$"

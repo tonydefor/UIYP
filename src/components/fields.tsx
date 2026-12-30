@@ -10,6 +10,7 @@ type NumberFieldProps = {
   step?: number
   min?: number
   hint?: string
+  blankZero?: boolean
 }
 
 export function NumberField({
@@ -22,6 +23,7 @@ export function NumberField({
   step = 1,
   min = 0,
   hint,
+  blankZero = false,
 }: NumberFieldProps) {
   return (
     <label className="flex flex-col gap-[7px]" htmlFor={id}>
@@ -35,7 +37,7 @@ export function NumberField({
           inputMode="decimal"
           min={min}
           step={step}
-          value={Number.isFinite(value) ? value : 0}
+          value={blankZero && value === 0 ? '' : Number.isFinite(value) ? value : 0}
           onChange={(event) => onChange(event.target.value === '' ? 0 : Number(event.target.value))}
         />
         {suffix ? <span className="ml-2 text-[15px] text-[#475569]">{suffix}</span> : null}

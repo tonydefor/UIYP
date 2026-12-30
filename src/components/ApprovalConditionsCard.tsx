@@ -84,7 +84,7 @@ export function ApprovalConditionsCard({
             }, {}),
           ).map(([category, items]) => (
             <section key={category}>
-              <h3 className="text-sm font-semibold text-blue-950">{category}</h3>
+              <h3 className="text-[13px] font-semibold text-[#0f2d5c]">{category}</h3>
               <ul className="mt-2 space-y-2">
                 {items.map((item) => {
                   const inputId = `${idPrefix}-${item.id}`
@@ -98,7 +98,7 @@ export function ApprovalConditionsCard({
                           checked={checked.has(item.id)}
                           onChange={() => onToggle(item.id)}
                         />
-                        <span className="text-[15px] text-[#0f2d5c]">{item.title}</span>
+                        <span className="text-[13px] leading-[19px] text-[#0f2d5c]">{item.title}</span>
                       </label>
                       <details className="mt-1 pl-7">
                         <summary className="cursor-pointer text-[13px] font-semibold text-[#1d4ed8]">Details</summary>

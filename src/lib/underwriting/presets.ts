@@ -447,4 +447,34 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
   },
 ]
 
-export const DEFAULT_INPUT: UnderwritingInput = SAMPLE_PRESETS[0].input
+const EMPTY_MORTGAGE = {
+  product: 'mortgage' as const,
+  purpose: 'purchase' as const,
+  requestedAmount: 0,
+  downPayment: 0,
+  contractAnnualRate: 0.0489,
+  amortizationYears: 25,
+}
+
+/** Fresh start. Amounts, income, score, and debts stay empty until the borrower enters them or loads a sample. */
+export const DEFAULT_INPUT: UnderwritingInput = {
+  borrower: {
+    primaryGrossAnnualIncome: 0,
+    coBorrowerGrossAnnualIncome: 0,
+    employmentStatus: 'salaried',
+    creditScore: 0,
+    monthlyOtherDebts: 0,
+    coSigner: disabledCoSigner(),
+  },
+  property: {
+    propertyValue: 0,
+    monthlyPropertyTax: 0,
+    monthlyHeating: 0,
+    monthlyCondoFees: 0,
+    monthlyOccupancyCost: 0,
+  },
+  product: EMPTY_MORTGAGE,
+  selfEmployed: salariedSelfEmployedProfile(),
+  ...NO_RENTALS,
+  closingCosts: defaultClosingCosts(EMPTY_MORTGAGE, { province: 'ON' }),
+}

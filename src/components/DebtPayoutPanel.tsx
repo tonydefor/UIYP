@@ -86,36 +86,27 @@ export function DebtPayoutPanel({ input, report, onChange }: DebtPayoutPanelProp
           </li>
         ))}
       </ul>
-      {payout.items.length > 0 ? (
-        <div className="mt-4 rounded-[16px] bg-[#eff6ff] p-5">
-          <p className="text-[13px] font-semibold text-[#0f2d5c]">Total monthly payments</p>
-          <dl className="mt-3 grid gap-4 sm:grid-cols-2">
-            <div>
-              <dt className="text-[13px] text-[#475569]">Before</dt>
-              <dd className="text-[28px] font-bold tracking-[-0.02em] text-[#0f2d5c]">{formatPercent(payout.before.tdsPercent)}</dd>
-              <p className="text-[13px] text-[#475569]">debt share</p>
-            </div>
-            <div>
-              <dt className="text-[13px] text-[#475569]">After</dt>
-              <dd className="text-[28px] font-bold tracking-[-0.02em] text-[#0f2d5c]">{formatPercent(payout.after.tdsPercent)}</dd>
-              <p className="text-[13px] text-[#475569]">debt share</p>
-            </div>
-          </dl>
-          <p className="mt-3 text-[13px] text-[#475569]">
-            Payout total{' '}
-            {payout.items.some((item) => item.balance === null)
-              ? 'needs a balance'
-              : formatCadExact(payout.totalPayoutBalance)}
-            . Housing share after {formatPercent(payout.after.gdsPercent)}.
-          </p>
-        </div>
-      ) : (
-        <div className="mt-4 rounded-[16px] bg-[#eff6ff] p-5">
-          <p className="text-[13px] font-semibold text-[#0f2d5c]">Total monthly payments</p>
-          <p className="mt-2 text-[28px] font-bold text-[#0f2d5c]">{formatCadExact(input.borrower.monthlyOtherDebts)}</p>
-          <p className="text-[13px] text-[#475569]">per month, before any payout</p>
-        </div>
-      )}
+      <div className="mt-4 rounded-[16px] bg-[#eff6ff] p-5" data-testid="debt-payment-totals">
+        <p className="text-[13px] font-semibold text-[#0f2d5c]">Total monthly payments</p>
+        <dl className="mt-3 grid gap-4 sm:grid-cols-2">
+          <div>
+            <dt className="text-[13px] text-[#475569]">Before</dt>
+            <dd className="text-[28px] font-bold tracking-[-0.02em] text-[#0f2d5c]">{formatCadExact(payout.before.monthlyOtherDebts)}</dd>
+            <p className="text-[13px] text-[#475569]">per month</p>
+          </div>
+          <div>
+            <dt className="text-[13px] text-[#475569]">After</dt>
+            <dd className="text-[28px] font-bold tracking-[-0.02em] text-[#0f2d5c]">{formatCadExact(payout.after.monthlyOtherDebts)}</dd>
+            <p className="text-[13px] text-[#475569]">per month</p>
+          </div>
+        </dl>
+        <p className="mt-3 text-[13px] text-[#475569]">
+          Debt share {formatPercent(payout.before.tdsPercent)} before, {formatPercent(payout.after.tdsPercent)} after.
+          {payout.items.length > 0
+            ? ` Payout total ${payout.items.some((item) => item.balance === null) ? 'needs a balance' : formatCadExact(payout.totalPayoutBalance)}.`
+            : ''}
+        </p>
+      </div>
       {payout.proceedsShortfall > 0 ? (
         <p className="mt-3 text-sm text-rose-800">
           The requested loan is short by {formatCadExact(payout.proceedsShortfall)} for the debts paid from proceeds.

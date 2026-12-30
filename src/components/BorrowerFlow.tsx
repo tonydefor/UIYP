@@ -8,6 +8,7 @@ import {
 import { productUsesCollateral } from '../lib/underwriting/collateral'
 import { isNonRealEstateProduct, PROVINCE_OPTIONS, withProductClosingFeeDefaults } from '../lib/underwriting/closingCostDefaults'
 import { exampleTierForFits } from '../lib/underwriting/lenderDirectory'
+import { detailsMissingMessage } from '../lib/caseReady'
 import { SAMPLE_PRESETS } from '../lib/underwriting/presets'
 import type { ApprovalCondition } from '../lib/underwriting/approvalConditions'
 import type {
@@ -38,6 +39,7 @@ type BorrowerFlowProps = {
   onChange: (input: UnderwritingInput) => void
   onSwitchProduct: (kind: ProductKind) => void
   onApplyPreset: (id: string) => void
+  onStartOver: () => void
   onPrintSummary: () => void
   onToggleCondition: (id: string) => void
   onCheckAllConditions: () => void
@@ -67,10 +69,12 @@ function ratePercent(decimalRate: number): number {
 }
 
 export function BorrowerFlow(props: BorrowerFlowProps) {
-  const { input, report, activePreset, onChange, onSwitchProduct, onApplyPreset } = props
+  const { input, report, activePreset, onChange, onSwitchProduct, onApplyPreset, onStartOver } = props
   const [step, setStep] = useState<FlowStep>('start')
   const [imported, setImported] = useState(false)
   const [samplesOpen, setSamplesOpen] = useState(false)
+  const [debtsEntered, setDebtsEntered] = useState(Boolean(activePreset))
+  const [detailsError, setDetailsError] = useState<string | null>(null)
   const applyReviewRef = useRef<(() => void) | null>(null)
   const registerApply = useCallback((apply: (() => void) | null) => {
     applyReviewRef.current = apply
@@ -92,7 +96,15 @@ export function BorrowerFlow(props: BorrowerFlowProps) {
   const product = input.product
 
   function goNext() {
-    if (step === 'details') setStep('import')
+    if (step === 'details') {
+      const message = detailsMissingMessage(input, debtsEntered || Boolean(activePreset))
+      if (message) {
+        setDetailsError(message)
+        return
+      }
+      setDetailsError(null)
+      setStep('import')
+    }
     else if (step === 'import') setStep(imported ? 'review' : 'debts')
     else if (step === 'review') {
       applyReviewRef.current?.()
@@ -204,7 +216,15 @@ export function BorrowerFlow(props: BorrowerFlowProps) {
         Step {Math.max(1, stepIndex + 1)} of {steps.length}: {steps[stepIndex]?.label}
       </p>
 
-      {step === 'details' ? <DetailsStep input={input} onChange={onChange} /> : null}
+      {step === 'details' ? (
+        <DetailsStep
+          input={input}
+          debtsEntered={debtsEntered || Boolean(activePreset)}
+          error={detailsError}
+          onDebtsEntered={() => setDebtsEntered(true)}
+          onChange={onChange}
+        />
+      ) : null}
       {step === 'import' ? (
         <div className="mt-6">
           <h2 className="text-[32px] font-bold leading-[37px] text-[#0f2d5c] sm:text-[40px] sm:leading-[46px]">Import credit report</h2>
@@ -224,6 +244,7 @@ export function BorrowerFlow(props: BorrowerFlowProps) {
           onApply={(next) => {
             onChange(next)
             setImported(true)
+            setDebtsEntered(true)
           }}
           onParsed={() => setImported(true)}
           onRegisterApply={registerApply}
@@ -270,7 +291,13 @@ export function BorrowerFlow(props: BorrowerFlowProps) {
           <button
             type="button"
             className="min-h-[44px] w-full rounded-[10px] bg-[#1d4ed8] px-[18px] text-[13px] font-semibold text-white sm:w-auto"
-            onClick={() => setStep('start')}
+            onClick={() => {
+              onStartOver()
+              setImported(false)
+              setDebtsEntered(false)
+              setDetailsError(null)
+              setStep('start')
+            }}
           >
             Start a new estimate
           </button>
@@ -281,7 +308,19 @@ export function BorrowerFlow(props: BorrowerFlowProps) {
   )
 }
 
-function DetailsStep({ input, onChange }: { input: UnderwritingInput; onChange: (input: UnderwritingInput) => void }) {
+function DetailsStep({
+  input,
+  debtsEntered,
+  error,
+  onDebtsEntered,
+  onChange,
+}: {
+  input: UnderwritingInput
+  debtsEntered: boolean
+  error: string | null
+  onDebtsEntered: () => void
+  onChange: (input: UnderwritingInput) => void
+}) {
   const { borrower, property, product } = input
   return (
     <div className="mt-6">
@@ -308,70 +347,74 @@ function DetailsStep({ input, onChange }: { input: UnderwritingInput; onChange: 
                 { value: 'refinance', label: 'Refinancing a home I own' },
               ]}
             />
-            <NumberField id="borrower-value" label="Home price or value" prefix="$" value={property.propertyValue} onChange={(propertyValue) => onChange({ ...input, property: { ...property, propertyValue }, product: product.purpose === 'purchase' ? { ...product, requestedAmount: Math.max(0, propertyValue - product.downPayment) } : product })} />
+            <NumberField id="borrower-value" label="Home price or value" prefix="$" blankZero value={property.propertyValue} onChange={(propertyValue) => onChange({ ...input, property: { ...property, propertyValue }, product: product.purpose === 'purchase' ? { ...product, requestedAmount: Math.max(0, propertyValue - product.downPayment) } : product })} />
             {product.purpose === 'purchase' ? (
-              <NumberField id="borrower-down" label="Down payment" prefix="$" value={product.downPayment} onChange={(downPayment) => onChange({ ...input, product: { ...product, downPayment, requestedAmount: Math.max(0, property.propertyValue - downPayment) } })} />
+              <NumberField id="borrower-down" label="Down payment" prefix="$" blankZero value={product.downPayment} onChange={(downPayment) => onChange({ ...input, product: { ...product, downPayment, requestedAmount: Math.max(0, property.propertyValue - downPayment) } })} />
             ) : (
-              <NumberField id="borrower-refi" label="New mortgage amount" prefix="$" value={product.requestedAmount} onChange={(requestedAmount) => onChange({ ...input, product: { ...product, requestedAmount } })} />
+              <NumberField id="borrower-refi" label="New mortgage amount" prefix="$" blankZero value={product.requestedAmount} onChange={(requestedAmount) => onChange({ ...input, product: { ...product, requestedAmount } })} />
             )}
-            <NumberField id="borrower-rate" label="Interest rate" suffix="%" step={0.01} value={ratePercent(product.contractAnnualRate)} onChange={(percent) => onChange({ ...input, product: { ...product, contractAnnualRate: percent / 100 } })} />
+            <NumberField id="borrower-rate" label="Example rate" suffix="%" step={0.01} hint="Example rate only. Your lender’s rate may differ." value={ratePercent(product.contractAnnualRate)} onChange={(percent) => onChange({ ...input, product: { ...product, contractAnnualRate: percent / 100 } })} />
             <NumberField id="borrower-amort" label="Years to pay it off" value={product.amortizationYears} onChange={(amortizationYears) => onChange({ ...input, product: { ...product, amortizationYears } })} />
             <SelectField<ProvinceCode> id="borrower-province" label="Province" value={input.closingCosts.province} onChange={(province) => onChange({ ...input, closingCosts: { ...input.closingCosts, province } })} options={PROVINCE_OPTIONS} />
           </>
         ) : null}
         {product.product === 'heloc' ? (
           <>
-            <NumberField id="borrower-heloc-value" label="Home value" prefix="$" value={property.propertyValue} onChange={(propertyValue) => onChange({ ...input, property: { ...property, propertyValue } })} />
-            <NumberField id="borrower-heloc-limit" label="How much you want available" prefix="$" value={product.requestedLimit} onChange={(requestedLimit) => onChange({ ...input, product: { ...product, requestedLimit } })} />
-            <NumberField id="borrower-heloc-balance" label="Mortgage still owing" prefix="$" value={product.existingMortgageBalance} onChange={(existingMortgageBalance) => onChange({ ...input, product: { ...product, existingMortgageBalance } })} />
-            <NumberField id="borrower-heloc-rate" label="Interest rate on the line" suffix="%" step={0.01} value={ratePercent(product.contractAnnualRate)} onChange={(percent) => onChange({ ...input, product: { ...product, contractAnnualRate: percent / 100 } })} />
+            <NumberField id="borrower-heloc-value" label="Home value" prefix="$" blankZero value={property.propertyValue} onChange={(propertyValue) => onChange({ ...input, property: { ...property, propertyValue } })} />
+            <NumberField id="borrower-heloc-limit" label="How much you want available" prefix="$" blankZero value={product.requestedLimit} onChange={(requestedLimit) => onChange({ ...input, product: { ...product, requestedLimit } })} />
+            <NumberField id="borrower-heloc-balance" label="Mortgage still owing" prefix="$" blankZero value={product.existingMortgageBalance} onChange={(existingMortgageBalance) => onChange({ ...input, product: { ...product, existingMortgageBalance } })} />
+            <NumberField id="borrower-heloc-rate" label="Example rate on the line" suffix="%" step={0.01} hint="Example rate only. Your lender’s rate may differ." value={ratePercent(product.contractAnnualRate)} onChange={(percent) => onChange({ ...input, product: { ...product, contractAnnualRate: percent / 100 } })} />
           </>
         ) : null}
         {product.product === 'line_of_credit' ? (
           <>
             <SelectField id="borrower-security" label="Is your home backing this line?" value={product.security} onChange={(security) => onChange({ ...input, product: { ...product, security } })} options={[{ value: 'unsecured', label: 'No' }, { value: 'secured', label: 'Yes' }]} />
-            <NumberField id="borrower-loc-limit" label="How much credit you want" prefix="$" value={product.requestedLimit} onChange={(requestedLimit) => onChange({ ...input, product: { ...product, requestedLimit } })} />
-            <NumberField id="borrower-loc-rate" label="Interest rate" suffix="%" step={0.01} value={ratePercent(product.contractAnnualRate)} onChange={(percent) => onChange({ ...input, product: { ...product, contractAnnualRate: percent / 100 } })} />
+            <NumberField id="borrower-loc-limit" label="How much credit you want" prefix="$" blankZero value={product.requestedLimit} onChange={(requestedLimit) => onChange({ ...input, product: { ...product, requestedLimit } })} />
+            <NumberField id="borrower-loc-rate" label="Example rate" suffix="%" step={0.01} hint="Example rate only. Your lender’s rate may differ." value={ratePercent(product.contractAnnualRate)} onChange={(percent) => onChange({ ...input, product: { ...product, contractAnnualRate: percent / 100 } })} />
           </>
         ) : null}
         {product.product === 'unsecured_loan' ? (
           <>
             <SelectField id="borrower-loan-security" label="Is an asset backing this loan?" value={product.security ?? 'unsecured'} onChange={(security) => onChange({ ...input, product: { ...product, security } })} options={[{ value: 'unsecured', label: 'No' }, { value: 'secured', label: 'Yes' }]} />
-            <NumberField id="borrower-loan-amount" label="Loan amount" prefix="$" value={product.loanAmount} onChange={(loanAmount) => onChange({ ...input, product: { ...product, loanAmount } })} />
+            <NumberField id="borrower-loan-amount" label="Loan amount" prefix="$" blankZero value={product.loanAmount} onChange={(loanAmount) => onChange({ ...input, product: { ...product, loanAmount } })} />
             <NumberField id="borrower-loan-term" label="Months to pay it off" value={product.termMonths} onChange={(termMonths) => onChange({ ...input, product: { ...product, termMonths } })} />
-            <NumberField id="borrower-loan-rate" label="Interest rate" suffix="%" step={0.01} value={ratePercent(product.contractRate)} onChange={(percent) => onChange({ ...input, product: { ...product, contractRate: percent / 100 } })} />
+            <NumberField id="borrower-loan-rate" label="Example rate" suffix="%" step={0.01} hint="Example rate only. Your lender’s rate may differ." value={ratePercent(product.contractRate)} onChange={(percent) => onChange({ ...input, product: { ...product, contractRate: percent / 100 } })} />
           </>
         ) : null}
         {product.product === 'student_loc' ? (
           <>
-            <NumberField id="borrower-student-limit" label="How much credit you want" prefix="$" value={product.requestedLimit} onChange={(requestedLimit) => onChange({ ...input, product: { ...product, requestedLimit } })} />
-            <NumberField id="borrower-student-rate" label="Interest rate" suffix="%" step={0.01} value={ratePercent(product.contractRate)} onChange={(percent) => onChange({ ...input, product: { ...product, contractRate: percent / 100 } })} />
+            <NumberField id="borrower-student-limit" label="How much credit you want" prefix="$" blankZero value={product.requestedLimit} onChange={(requestedLimit) => onChange({ ...input, product: { ...product, requestedLimit } })} />
+            <NumberField id="borrower-student-rate" label="Example rate" suffix="%" step={0.01} hint="Example rate only. Your lender’s rate may differ." value={ratePercent(product.contractRate)} onChange={(percent) => onChange({ ...input, product: { ...product, contractRate: percent / 100 } })} />
           </>
         ) : null}
         {product.product === 'vehicle_loan' ? (
           <>
-            <NumberField id="borrower-vehicle-price" label="Price of the vehicle" prefix="$" value={product.vehiclePrice} onChange={(vehiclePrice) => onChange({ ...input, product: { ...product, vehiclePrice } })} />
-            <NumberField id="borrower-vehicle-down" label="Cash down or trade-in" prefix="$" value={product.downPaymentOrTradeIn} onChange={(downPaymentOrTradeIn) => onChange({ ...input, product: { ...product, downPaymentOrTradeIn } })} />
+            <NumberField id="borrower-vehicle-price" label="Price of the vehicle" prefix="$" blankZero value={product.vehiclePrice} onChange={(vehiclePrice) => onChange({ ...input, product: { ...product, vehiclePrice } })} />
+            <NumberField id="borrower-vehicle-down" label="Cash down or trade-in" prefix="$" blankZero value={product.downPaymentOrTradeIn} onChange={(downPaymentOrTradeIn) => onChange({ ...input, product: { ...product, downPaymentOrTradeIn } })} />
             <NumberField id="borrower-vehicle-term" label="Months to pay it off" value={product.termMonths} onChange={(termMonths) => onChange({ ...input, product: { ...product, termMonths } })} />
-            <NumberField id="borrower-vehicle-rate" label="Interest rate" suffix="%" step={0.01} value={ratePercent(product.contractRate)} onChange={(percent) => onChange({ ...input, product: { ...product, contractRate: percent / 100 } })} />
+            <NumberField id="borrower-vehicle-rate" label="Example rate" suffix="%" step={0.01} hint="Example rate only. Your lender’s rate may differ." value={ratePercent(product.contractRate)} onChange={(percent) => onChange({ ...input, product: { ...product, contractRate: percent / 100 } })} />
           </>
         ) : null}
-        <NumberField id="borrower-income" label="Yearly income before tax" prefix="$" value={borrower.primaryGrossAnnualIncome} onChange={(primaryGrossAnnualIncome) => onChange({ ...input, borrower: { ...borrower, primaryGrossAnnualIncome } })} />
-        <NumberField id="borrower-partner-income" label="Partner yearly income before tax" prefix="$" value={borrower.coBorrowerGrossAnnualIncome} onChange={(coBorrowerGrossAnnualIncome) => onChange({ ...input, borrower: { ...borrower, coBorrowerGrossAnnualIncome } })} />
-        <NumberField id="borrower-credit" label="Credit score" hint="Not sure of your score? You can check your credit report in the next step." value={borrower.creditScore} onChange={(creditScore) => onChange({ ...input, borrower: { ...borrower, creditScore } })} />
-        <NumberField id="borrower-debts" label="Monthly debt payments" prefix="$" value={borrower.monthlyOtherDebts} onChange={(monthlyOtherDebts) => onChange({ ...input, borrower: { ...borrower, monthlyOtherDebts } })} />
+        <NumberField id="borrower-income" label="Yearly income before tax" prefix="$" blankZero value={borrower.primaryGrossAnnualIncome} onChange={(primaryGrossAnnualIncome) => onChange({ ...input, borrower: { ...borrower, primaryGrossAnnualIncome } })} />
+        <NumberField id="borrower-partner-income" label="Partner yearly income before tax" prefix="$" blankZero hint="Optional." value={borrower.coBorrowerGrossAnnualIncome} onChange={(coBorrowerGrossAnnualIncome) => onChange({ ...input, borrower: { ...borrower, coBorrowerGrossAnnualIncome } })} />
+        <NumberField id="borrower-credit" label="Credit score" blankZero hint="Not sure of your score? You can check your credit report in the next step." value={borrower.creditScore} onChange={(creditScore) => onChange({ ...input, borrower: { ...borrower, creditScore } })} />
+        <NumberField id="borrower-debts" label="Monthly debt payments" prefix="$" blankZero={!debtsEntered} value={borrower.monthlyOtherDebts} onChange={(monthlyOtherDebts) => { onDebtsEntered(); onChange({ ...input, borrower: { ...borrower, monthlyOtherDebts } }) }} />
         {isNonRealEstateProduct(product) ? (
-          <NumberField id="borrower-occupancy" label="Rent or housing payment each month" prefix="$" value={property.monthlyOccupancyCost} onChange={(monthlyOccupancyCost) => onChange({ ...input, property: { ...property, monthlyOccupancyCost } })} />
+          <NumberField id="borrower-occupancy" label="Rent or housing payment each month" prefix="$" blankZero value={property.monthlyOccupancyCost} onChange={(monthlyOccupancyCost) => onChange({ ...input, property: { ...property, monthlyOccupancyCost } })} />
         ) : null}
       </div>
-      <details className="mt-4 rounded-[12px] border border-[#cbd5e1] px-3 py-1">
-        <summary className="min-h-[44px] cursor-pointer text-[13px] font-semibold text-[#0f2d5c]">More loan and home details</summary>
+      {error ? <p className="mt-3 text-[13px] font-semibold text-[#991b1b]" role="alert">{error}</p> : null}
+      <details className="mt-4 rounded-[12px] border border-[#cbd5e1] px-3 py-[5px]">
+        <summary className="flex min-h-[44px] cursor-pointer items-center justify-between gap-2 text-[13px] font-semibold text-[#0f2d5c]">
+          <span>More loan and home details</span>
+          <span aria-hidden="true" className="text-[17px] text-[#1d4ed8]">+</span>
+        </summary>
         <div className="grid gap-3 pb-3 sm:grid-cols-2">
           {!isNonRealEstateProduct(product) ? (
             <>
-              <NumberField id="borrower-tax" label="Property tax each month" prefix="$" value={property.monthlyPropertyTax} onChange={(monthlyPropertyTax) => onChange({ ...input, property: { ...property, monthlyPropertyTax } })} />
-              <NumberField id="borrower-heat" label="Heating each month" prefix="$" value={property.monthlyHeating} onChange={(monthlyHeating) => onChange({ ...input, property: { ...property, monthlyHeating } })} />
-              <NumberField id="borrower-condo" label="Condo fees each month" prefix="$" value={property.monthlyCondoFees} onChange={(monthlyCondoFees) => onChange({ ...input, property: { ...property, monthlyCondoFees } })} />
+              <NumberField id="borrower-tax" label="Property tax each month" prefix="$" blankZero value={property.monthlyPropertyTax} onChange={(monthlyPropertyTax) => onChange({ ...input, property: { ...property, monthlyPropertyTax } })} />
+              <NumberField id="borrower-heat" label="Heating each month" prefix="$" blankZero value={property.monthlyHeating} onChange={(monthlyHeating) => onChange({ ...input, property: { ...property, monthlyHeating } })} />
+              <NumberField id="borrower-condo" label="Condo fees each month" prefix="$" blankZero value={property.monthlyCondoFees} onChange={(monthlyCondoFees) => onChange({ ...input, property: { ...property, monthlyCondoFees } })} />
             </>
           ) : null}
         </div>
@@ -388,6 +431,7 @@ function ResultStep({
   levers,
   conditions,
   checkedConditionIds,
+  activePreset,
   onPrintSummary,
   onToggleCondition,
   onCheckAllConditions,
@@ -403,9 +447,15 @@ function ResultStep({
   const tone = verdict.headline === 'You are likely approved' ? 'bg-[#f0fdf4]' : verdict.headline === 'Not likely approved yet' ? 'bg-[#fef2f2]' : 'bg-[#fffbeb]'
   const badge = verdict.headline === 'You are likely approved' ? 'Likely approved' : verdict.headline === 'Not likely approved yet' ? 'Not likely approved' : 'Alternative lenders'
   const badgeTone = verdict.headline === 'You are likely approved' ? 'bg-white text-[#166534]' : verdict.headline === 'Not likely approved yet' ? 'bg-white text-[#991b1b]' : 'bg-white text-[#854d0e]'
+  const collections = report.input.creditCollections ?? []
+  const [showAllDocuments, setShowAllDocuments] = useState(false)
+  const visibleConditions = showAllDocuments ? conditions : conditions.slice(0, 4)
 
   return (
     <div className="mt-6 space-y-4">
+      {activePreset ? (
+        <p className="inline-flex rounded-[20px] bg-[#eff6ff] px-[10px] py-[5px] text-[13px] font-semibold text-[#1d4ed8]">Sample data</p>
+      ) : null}
       <section className={`rounded-[16px] p-5 ${tone}`}>
         <p className={`inline-flex rounded-[20px] px-[10px] py-[5px] text-[13px] font-semibold ${badgeTone}`}>{badge}</p>
         <h2 className="mt-3 text-[32px] font-bold leading-[37px] text-[#0f2d5c] sm:text-[52px] sm:leading-[58px]">{verdict.headline}</h2>
@@ -426,6 +476,11 @@ function ResultStep({
           <p className="rounded-[16px] bg-[#eff6ff] p-4 text-[13px]">Payout total<br /><strong className="text-[28px]">{report.debtPayout.items.some((item) => item.balance === null) ? 'Balance still needed' : `$${report.debtPayout.totalPayoutBalance.toLocaleString('en-CA')}`}</strong></p>
         </div>
       ) : null}
+      {collections.length > 0 ? (
+        <p className="rounded-[16px] border border-[#cbd5e1] p-4 text-[15px] text-[#0f2d5c]" data-testid="collection-note">
+          {collections.map((item) => item.lender).join(', ')} {collections.length === 1 ? 'is' : 'are'} listed as a collection on the credit report. A lender will ask about {collections.length === 1 ? 'it' : 'them'}, even if the monthly payment is left out of this estimate.
+        </p>
+      ) : null}
       <section className="rounded-[16px] bg-[#eff6ff] p-5">
         <p className="text-[11px] font-bold tracking-[0.06em] text-[#1d4ed8]">ONE HELPFUL TIP</p>
         <p className="mt-2 text-[15px] text-[#1e293b]">{borrowerNextStepTip(report, levers)}</p>
@@ -438,15 +493,22 @@ function ResultStep({
             <LenderBadgeRow tier={exampleTier} />
           </section>
         ) : null}
-        <ApprovalConditionsCard
-          conditions={conditions}
-          checkedIds={checkedConditionIds}
-          idPrefix="borrower"
-          compact
-          onToggle={onToggleCondition}
-          onCheckAll={onCheckAllConditions}
-          onReset={onResetConditions}
-        />
+        <div>
+          <ApprovalConditionsCard
+            conditions={visibleConditions}
+            checkedIds={checkedConditionIds}
+            idPrefix="borrower"
+            compact
+            onToggle={onToggleCondition}
+            onCheckAll={onCheckAllConditions}
+            onReset={onResetConditions}
+          />
+          {conditions.length > 4 ? (
+            <button type="button" className="mt-2 text-[13px] font-semibold text-[#1d4ed8]" onClick={() => setShowAllDocuments((open) => !open)}>
+              {showAllDocuments ? 'Show fewer' : 'Show all'}
+            </button>
+          ) : null}
+        </div>
       </div>
       <details className="rounded-[12px] border border-[#cbd5e1] px-3 py-2">
         <summary className="cursor-pointer text-[13px] font-semibold text-[#1d4ed8]">Guideline references</summary>

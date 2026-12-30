@@ -311,6 +311,8 @@ export type UnderwritingInput = {
   debts?: DebtItem[]
   /** Extra pledged assets. The subject property or vehicle stays on the existing inputs. */
   collateral?: CollateralAsset[]
+  /** Collections seen on an imported credit file. Kept even when left out of monthly debts. */
+  creditCollections?: { lender: string; balance: number; rating: string | null }[]
 }
 
 export type StressTestSummary = {

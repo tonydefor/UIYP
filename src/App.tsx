@@ -13,6 +13,7 @@ import { BrokerReport } from './components/BrokerReport'
 import { InputForm } from './components/InputForm'
 import { PersonalDetails } from './components/PersonalDetails'
 import { ProductPicker } from './components/ProductPicker'
+import { UnderwriterOverview } from './components/UnderwriterOverview'
 import { ResultsPanel } from './components/ResultsPanel'
 import { ScenarioBar } from './components/ScenarioBar'
 import { ScenarioComparison } from './components/ScenarioComparison'
@@ -20,6 +21,7 @@ import { VerdictHero } from './components/VerdictHero'
 import { WhatIfExplorer } from './components/WhatIfExplorer'
 import { APP_DISCLAIMER } from './lib/plainLanguage'
 import { useGlossary } from './components/glossary-context'
+import { caseReady, emptyProductSwitch, isBlankCase } from './lib/caseReady'
 import { defaultProduct } from './lib/underwriting/defaults'
 import { SAMPLE_PRESETS, DEFAULT_INPUT } from './lib/underwriting/presets'
 import { buildUnderwritingReport } from './lib/underwriting/report'
@@ -152,12 +154,26 @@ export default function App() {
   }
 
   function switchProduct(kind: ProductKind) {
+    const preset = SAMPLE_PRESETS.find((item) => item.id === activePreset)
+    if (preset && preset.input.product.product === kind) {
+      setInput(preset.input)
+      setScenarioName(defaultScenarioName(preset.input, preset.name))
+      resetWhatIf()
+      return
+    }
     setActivePreset('')
     setInput((current) => {
-      const next = defaultProduct(kind, current)
+      const next = isBlankCase(current) ? emptyProductSwitch(kind, current) : defaultProduct(kind, current)
       setScenarioName(defaultScenarioName(next))
       return next
     })
+    resetWhatIf()
+  }
+
+  function startOver() {
+    setActivePreset('')
+    setInput(DEFAULT_INPUT)
+    setScenarioName(defaultScenarioName(DEFAULT_INPUT))
     resetWhatIf()
   }
 
@@ -216,11 +232,17 @@ export default function App() {
   }
 
   function openBrokerReport() {
+    if (!caseReady(input)) {
+      return
+    }
     setGeneratedAt(new Date().toISOString())
     setBrokerReportOpen(true)
   }
 
   function printBrokerReport() {
+    if (!caseReady(input)) {
+      return
+    }
     setGeneratedAt(new Date().toISOString())
     setBrokerReportOpen(true)
     window.setTimeout(() => window.print(), 50)
@@ -253,7 +275,7 @@ export default function App() {
             <h1 className="text-[24px] font-semibold leading-[30px] tracking-[-0.015em] text-[#0f2d5c]">Ratio</h1>
             <p className="hidden text-[13px] leading-[19px] text-[#475569] sm:block">Your Underwriter in Your Pocket</p>
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-4">
             {activePreset ? (
               <span className="rounded-[20px] bg-[#eff6ff] px-[10px] py-[5px] text-[13px] font-semibold text-[#1d4ed8]">Sample data</span>
             ) : null}
@@ -296,6 +318,7 @@ export default function App() {
               }}
               onSwitchProduct={switchProduct}
               onApplyPreset={applyPreset}
+              onStartOver={startOver}
               onPrintSummary={printBrokerReport}
               onToggleCondition={toggleCondition}
               onCheckAllConditions={checkAllConditions}
@@ -303,12 +326,19 @@ export default function App() {
             />
           </div>
         ) : (
-        <div className="no-print grid items-start gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+        <div className="no-print space-y-6">
+        <UnderwriterOverview
+          input={input}
+          report={report}
+          sampleName={presetName}
+          onPrint={printBrokerReport}
+          onBack={() => setViewMode('borrower')}
+        />
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
           <div className="min-w-0 space-y-6">
             <PersonalDetails
               input={input}
               onChange={(next) => {
-                setActivePreset('')
                 setInput(next)
               }}
             />
@@ -321,7 +351,6 @@ export default function App() {
             <InputForm
               input={input}
               onChange={(next) => {
-                setActivePreset('')
                 setInput(next)
                 setScenarioName((current) =>
                   current === defaultScenarioName(input, presetName) ? defaultScenarioName(next) : current,
@@ -332,7 +361,6 @@ export default function App() {
             <CreditImportPanel
               input={input}
               onApply={(next) => {
-                setActivePreset('')
                 setInput(next)
                 resetWhatIf()
               }}
@@ -341,7 +369,6 @@ export default function App() {
               input={input}
               report={report}
               onChange={(next) => {
-                setActivePreset('')
                 setInput(next)
                 resetWhatIf()
               }}
@@ -350,12 +377,12 @@ export default function App() {
               input={input}
               report={report}
               onChange={(next) => {
-                setActivePreset('')
                 setInput(next)
               }}
             />
           </div>
           <div className="min-w-0">
+            {caseReady(input) ? (
             <VerdictHero
               report={report}
               levers={levers}
@@ -363,7 +390,9 @@ export default function App() {
               debtLimit={debtLimit}
               onApplyLever={applyLever}
             />
+            ) : null}
           </div>
+        </div>
         </div>
         )}
 
@@ -375,6 +404,7 @@ export default function App() {
             checkedConditionIds={checkedConditionIds}
             generatedAt={generatedAt}
             visible={brokerReportOpen}
+            sampleData={Boolean(activePreset)}
             copyState={copyState}
             onToggleCondition={toggleCondition}
             onCheckAllConditions={checkAllConditions}
@@ -388,7 +418,7 @@ export default function App() {
           />
         ) : null}
 
-        {viewMode === 'underwriter' ? (
+        {viewMode === 'underwriter' && caseReady(input) ? (
         <section id="workspace" className="no-print min-w-0">
           <label className="mb-3 block text-[13px] font-semibold text-[#0f2d5c] sm:hidden" htmlFor="workspace-tab-select">
             More tools
@@ -514,7 +544,7 @@ export default function App() {
         </section>
         ) : null}
 
-        {viewMode === 'underwriter' ? (
+        {viewMode === 'underwriter' && caseReady(input) ? (
         <div className="no-print">
           <Assumptions />
         </div>

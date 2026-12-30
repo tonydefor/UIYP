@@ -843,6 +843,13 @@ export function applyCreditReportToProfile(
     next.borrower.creditScore = creditScore
   }
   next.borrower.monthlyOtherDebts = monthlyDebt
+  next.creditCollections = report.tradelines
+    .filter((item) => item.status === 'collection' || item.ratingCode.rating === 9)
+    .map((item) => ({
+      lender: item.lender,
+      balance: item.balance,
+      rating: item.ratingCode.raw,
+    }))
   const imported: DebtItem[] = report.tradelines
     .filter((item) => selectedTradelineIds.includes(item.id))
     .map((item) => ({

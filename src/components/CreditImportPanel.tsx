@@ -72,6 +72,16 @@ export function CreditImportPanel({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [samplesOpen, setSamplesOpen] = useState(false)
+  const [editingIds, setEditingIds] = useState<string[]>([])
+  const [compactReview, setCompactReview] = useState(false)
+
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 639px)')
+    const update = () => setCompactReview(media.matches)
+    update()
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
 
   const selectedDebt = useMemo(() => {
     if (!report) return 0
@@ -242,7 +252,27 @@ export function CreditImportPanel({
             </p>
           ))}
           <div className="space-y-3">
-            {report.tradelines.map((item) => (
+            {report.tradelines.map((item) => {
+              const needsOpen = isDelinquent(item) || item.lowConfidenceFields.length > 0 || Boolean(item.suggestedRating) || item.status === 'collection'
+              const collapsed = compactReview && !needsOpen && !editingIds.includes(item.id)
+              if (collapsed) {
+                return (
+                  <article key={item.id} className="rounded-[16px] border border-[#cbd5e1] p-4" data-testid="credit-account-card">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-[15px] font-semibold text-[#0f2d5c]">{item.lender}</p>
+                        <p className="mt-1 text-[13px] text-[#475569]">
+                          Balance {formatCadExact(item.balance)} · Payment {formatCadExact(item.monthlyPayment)} · Rating {item.ratingCode.raw ?? 'Not found'}
+                        </p>
+                      </div>
+                      <button type="button" className="min-h-[44px] text-[13px] font-semibold text-[#1d4ed8]" onClick={() => setEditingIds((current) => [...current, item.id])}>
+                        Edit
+                      </button>
+                    </div>
+                  </article>
+                )
+              }
+              return (
               <article key={item.id} className="rounded-[16px] border border-[#cbd5e1] p-5" data-testid="credit-account-card">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <label className="flex min-w-0 flex-1 flex-col gap-[7px]">
@@ -424,7 +454,8 @@ export function CreditImportPanel({
                   <p className="mt-2 text-[13px] text-[#854d0e]">Check these OCR fields before applying.</p>
                 ) : null}
               </article>
-            ))}
+              )
+            })}
           </div>
           {preview ? (
             <details className="rounded-[12px] border border-[#cbd5e1] px-3 py-1">

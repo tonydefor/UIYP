@@ -23,6 +23,16 @@ function conditionsFor(input: UnderwritingInput): ApprovalCondition[] {
   return buildApprovalConditions(input, buildUnderwritingReport(input))
 }
 
+describe('imported collections', () => {
+  it('mentions a collection even when it is left out of monthly debts', () => {
+    const input = structuredClone(toronto)
+    input.creditCollections = [{ lender: 'North Collections', balance: 850, rating: 'R9' }]
+    const items = conditionsFor(input)
+    expect(titles(items)).toContain('Collection on the credit report')
+    expect(items.find((item) => item.id === 'profile.collection_account')?.detail).toContain('lender will ask')
+  })
+})
+
 function titles(items: ApprovalCondition[]): string[] {
   return items.map((item) => item.title)
 }

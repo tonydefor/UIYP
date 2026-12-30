@@ -242,11 +242,12 @@ export function borrowerHeadlineCards(report: UnderwritingReport): BorrowerHeadl
       ? formatCad(product.downPayment)
       : formatCad(0)
 
+  const noFit = verdictCopy(report).headline === VERDICT_NOT_YET
   return [
     {
       id: 'amount',
-      label: mortgage ? 'Purchase power' : 'Estimated amount',
-      value: formatCad(mortgage ? borrowerPurchasePower(report) : requestedBorrowerAmount(report)),
+      label: noFit ? 'Income alone could support' : mortgage ? 'Purchase power' : 'Estimated amount',
+      value: formatCad(mortgage || noFit ? borrowerPurchasePower(report) : requestedBorrowerAmount(report)),
     },
     {
       id: 'payment',

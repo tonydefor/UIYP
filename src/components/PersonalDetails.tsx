@@ -24,8 +24,11 @@ export function PersonalDetails({ input, onChange, title = 'Your details' }: Per
   }
 
   return (
-    <details className="rounded-[12px] border border-[#cbd5e1] bg-white px-3 py-1">
-      <summary className="flex min-h-[44px] cursor-pointer items-center text-[13px] font-semibold text-[#0f2d5c]">{title}</summary>
+    <details className="rounded-[12px] border border-[#cbd5e1] bg-white px-3 py-[5px]">
+      <summary className="flex min-h-[44px] cursor-pointer items-center justify-between gap-2 text-[13px] font-semibold text-[#0f2d5c]">
+        <span>{title}</span>
+        <span aria-hidden="true" className="text-[17px] text-[#1d4ed8]">+</span>
+      </summary>
       <p className="mt-2 text-sm text-slate-600">
         Optional — stays in your browser only, never sent to a server or credit bureau. Used to fill your printable report.
       </p>

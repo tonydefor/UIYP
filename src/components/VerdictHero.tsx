@@ -78,7 +78,9 @@ export function VerdictHero({ report, levers, housingLimit, debtLimit, onApplyLe
           <dd className="tabular mt-1 text-2xl font-bold text-blue-950">{formatCadExact(report.stressTest.contractMonthlyPayment)}</dd>
         </div>
         <div className="rounded-xl bg-blue-50/40 px-3 py-3">
-          <dt className="text-xs font-medium text-blue-800">You could borrow</dt>
+          <dt className="text-xs font-medium text-blue-800">
+            {verdict.headline === 'Not likely approved yet' ? 'Income alone could support' : 'You could borrow'}
+          </dt>
           <dd className="tabular mt-1 text-2xl font-bold text-blue-950">
             {formatCad(report.borrowingPower.find((item) => item.tier === 'A')?.maxBorrowingAmount ?? 0)}
           </dd>
