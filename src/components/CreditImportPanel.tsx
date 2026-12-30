@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { extractCreditFile } from '../lib/creditFileExtract'
 import {
   SAMPLE_CREDIT_REPORTS,
@@ -17,6 +17,9 @@ type CreditImportPanelProps = {
   input: UnderwritingInput
   onApply: (next: UnderwritingInput) => void
   compact?: boolean
+  section?: 'import' | 'review' | 'all'
+  onParsed?: () => void
+  onRegisterApply?: (apply: (() => void) | null) => void
 }
 
 function utilization(item: CreditTradeline): string {
@@ -49,7 +52,17 @@ function parseRatingFromInput(value: string) {
   return value.trim() ? parseRatingCode(value) : { raw: null, prefix: null, rating: null }
 }
 
-export function CreditImportPanel({ input, onApply, compact = false }: CreditImportPanelProps) {
+const fieldClass =
+  'mt-1 min-h-[46px] w-full rounded-[9px] border border-[#475569] bg-white px-3 text-[15px] text-[#1e293b]'
+
+export function CreditImportPanel({
+  input,
+  onApply,
+  compact = false,
+  section = 'all',
+  onParsed,
+  onRegisterApply,
+}: CreditImportPanelProps) {
   const [report, setReport] = useState<ParsedCreditReport | null>(null)
   const [preview, setPreview] = useState('')
   const [label, setLabel] = useState<string | null>(null)
@@ -58,6 +71,7 @@ export function CreditImportPanel({ input, onApply, compact = false }: CreditImp
   const [status, setStatus] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [samplesOpen, setSamplesOpen] = useState(false)
 
   const selectedDebt = useMemo(() => {
     if (!report) return 0
@@ -92,7 +106,14 @@ export function CreditImportPanel({ input, onApply, compact = false }: CreditImp
       return
     }
     loadText(extracted.text, file.name, extracted.usedOcr)
+    const parsed = parseCreditReportInput(redactSin(extracted.text).text)
+    if (parsed.tradelines.length === 0) {
+      setError('We could read the file, but no accounts were clear enough to review.')
+      setReport(null)
+      return
+    }
     setStatus(extracted.warnings[0] ?? 'Review the accounts before applying them.')
+    onParsed?.()
   }
 
   function updateTradeline(id: string, patch: Partial<CreditTradeline>) {
@@ -105,97 +126,149 @@ export function CreditImportPanel({ input, onApply, compact = false }: CreditImp
     })
   }
 
-  return (
-    <section className="rounded-2xl border border-blue-100 bg-white p-4 shadow-sm sm:p-5" data-testid="credit-import">
-      <h3 className="text-xl font-bold tracking-tight text-blue-950">Import your credit report</h3>
-      <p className="mt-2 text-sm text-slate-600">
-        PDF, Word, photo, JSON, or text. The file stays in this browser.
-      </p>
-      {!compact ? (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {SAMPLE_CREDIT_REPORTS.map((sample) => (
-            <button
-              key={sample.id}
-              type="button"
-              className="rounded-full border border-blue-100 bg-white px-3 py-1.5 text-sm text-blue-800"
-              onClick={() => loadText(sample.rawText, sample.name, false)}
-            >
-              {sample.name}
-            </button>
-          ))}
-        </div>
-      ) : null}
-      <label
-        className="mt-4 flex cursor-pointer flex-col items-center rounded-2xl border border-dashed border-blue-300 bg-blue-50/60 px-4 py-6 text-center"
-        onDragOver={(event) => event.preventDefault()}
-        onDrop={(event) => {
-          event.preventDefault()
-          const file = event.dataTransfer.files[0]
-          if (file) void onFile(file)
-        }}
-      >
-        <span className="text-base font-semibold text-blue-950">Drop a credit file here</span>
-        <span className="mt-1 text-sm text-slate-600">PDF, Word, photo, JSON, or text. It stays in this browser.</span>
-        <input
-          className="mt-3 block w-full max-w-xs text-sm"
-          type="file"
-          accept=".pdf,.docx,.doc,.png,.jpg,.jpeg,.webp,.heic,.json,.txt,application/pdf,image/*"
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            if (file) void onFile(file)
-          }}
-        />
-      </label>
-      {busy ? <p className="mt-3 text-sm font-medium text-blue-800">Reading the file in this browser…</p> : null}
-      {status ? <p className="mt-3 rounded-xl bg-blue-50 px-3 py-2 text-sm text-blue-950">{status}</p> : null}
-      {error ? <p className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-900">{error}</p> : null}
+  function applyReviewed() {
+    if (!report) return
+    onApply(applyCreditReportToProfile(input, report, selectedIds, target))
+    setStatus('Applied. Importing the same file again replaces these accounts instead of adding them twice.')
+  }
 
-      {report ? (
+  useEffect(() => {
+    onRegisterApply?.(report ? applyReviewed : null)
+    return () => onRegisterApply?.(null)
+  })
+
+  const unreadable = Boolean(error?.includes('no accounts'))
+
+  return (
+    <section className="rounded-[16px] border border-[#cbd5e1] bg-white p-5" data-testid="credit-import">
+      {section !== 'review' ? (
+        <>
+          {section === 'all' ? (
+            <>
+              <h3 className="text-[17px] font-semibold tracking-[-0.004em] text-[#0f2d5c]">Import your credit report</h3>
+              <p className="mt-2 text-[13px] leading-[19px] text-[#475569]">
+                Optional. Use a report you already have, or enter your debts yourself.
+              </p>
+            </>
+          ) : null}
+          {!compact ? (
+            <div className="mt-3">
+              <button
+                type="button"
+                className="text-[13px] font-semibold text-[#1d4ed8]"
+                onClick={() => setSamplesOpen((open) => !open)}
+              >
+                Try a sample report
+              </button>
+              {samplesOpen ? (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {SAMPLE_CREDIT_REPORTS.map((sample) => (
+                    <button
+                      key={sample.id}
+                      type="button"
+                      className="rounded-[20px] border border-[#cbd5e1] px-3 py-1 text-[13px] text-[#0f2d5c]"
+                      onClick={() => {
+                        loadText(sample.rawText, sample.name, false)
+                        onParsed?.()
+                      }}
+                    >
+                      {sample.name}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+          <label
+            className="mt-4 flex min-h-[132px] cursor-pointer flex-col items-center justify-center rounded-[13px] border border-dashed border-[#1d4ed8] bg-[#eff6ff] px-4 py-6 text-center"
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => {
+              event.preventDefault()
+              const file = event.dataTransfer.files[0]
+              if (file) void onFile(file)
+            }}
+          >
+            <img src="/icons/upload-5cc5f9b3.svg" alt="" width={25} height={25} />
+            <span className="mt-2 text-[17px] font-semibold text-[#0f2d5c]">Drop your credit report here</span>
+            <span className="mt-1 text-[13px] text-[#475569]">Supported files: PDF, Word, or image.</span>
+            <span className="mt-3 inline-flex min-h-[44px] items-center rounded-[10px] bg-[#1d4ed8] px-[18px] text-[13px] font-semibold text-white">
+              Choose file
+            </span>
+            <input
+              className="sr-only"
+              type="file"
+              accept=".pdf,.docx,.doc,.png,.jpg,.jpeg,.webp,.heic,.json,.txt,application/pdf,image/*"
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                if (file) void onFile(file)
+              }}
+            />
+          </label>
+          <p className="mt-3 flex items-center gap-2 text-[13px] text-[#475569]">
+            <img src="/icons/privacy-lock-1196d333.svg" alt="" width={16} height={16} />
+            Your file stays on your device
+          </p>
+          {busy ? (
+            <div className="mt-4 rounded-[13px] border border-[#1d4ed8] bg-[#eff6ff] px-4 py-8 text-center">
+              <p className="text-[17px] font-semibold text-[#0f2d5c]">Reading your credit report…</p>
+              <p className="mt-1 text-[13px] text-[#475569]">This stays on your device.</p>
+            </div>
+          ) : null}
+          {status ? <p className="mt-3 rounded-[12px] bg-[#eff6ff] px-3 py-2 text-[13px] text-[#0f2d5c]">{status}</p> : null}
+          {error ? (
+            <div
+              className={`mt-4 rounded-[13px] border px-4 py-6 text-center ${
+                unreadable ? 'border-[#854d0e] bg-[#fffbeb]' : 'border-[#991b1b] bg-[#fef2f2]'
+              }`}
+            >
+              <p className={`text-[17px] font-semibold ${unreadable ? 'text-[#854d0e]' : 'text-[#991b1b]'}`}>
+                {unreadable ? 'We could not read this report' : 'We couldn’t open that file'}
+              </p>
+              <p className="mt-1 text-[13px] text-[#475569]">{error}</p>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+
+      {report && section !== 'import' ? (
         <div className="mt-4 space-y-3" data-testid="credit-import-review">
-          <p className="text-sm font-medium text-blue-950">{label ?? 'Credit report review'}</p>
-          <p className="text-sm text-slate-600">
+          <p className="text-[13px] font-semibold text-[#0f2d5c]">{label ?? 'Credit report review'}</p>
+          <p className="text-[13px] text-[#475569]">
             Score {report.creditScore || 'unknown'} · selected monthly debts {formatCadExact(selectedDebt)}
           </p>
           {report.warnings.map((warning) => (
-            <p key={warning} className="text-sm text-blue-900">
+            <p key={warning} className="text-[13px] text-[#0f2d5c]">
               {warning}
             </p>
           ))}
           <div className="space-y-3">
             {report.tradelines.map((item) => (
-              <article key={item.id} className="rounded-2xl border border-blue-100 p-4" data-testid="credit-account-card">
+              <article key={item.id} className="rounded-[16px] border border-[#cbd5e1] p-5" data-testid="credit-account-card">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <label className="flex items-center gap-2 text-sm font-semibold text-blue-950">
+                  <label className="flex min-w-0 flex-1 flex-col gap-[7px]">
+                    <span className="text-[13px] font-semibold text-[#0f2d5c]">Creditor</span>
                     <input
-                      type="checkbox"
-                      checked={selectedIds.includes(item.id)}
-                      aria-label={`Include ${item.lender}`}
-                      onChange={() =>
-                        setSelectedIds((current) =>
-                          current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id],
-                        )
-                      }
-                    />
-                    <input
-                      className="rounded-md border border-blue-100 px-2 py-1"
+                      className={fieldClass}
                       value={item.lender}
                       aria-label={`Creditor ${item.lender}`}
                       onChange={(event) => updateTradeline(item.id, { lender: event.target.value })}
                     />
                   </label>
                   {isDelinquent(item) ? (
-                    <p className="rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-sm font-medium text-rose-900">
+                    <p className="rounded-[20px] bg-[#fef2f2] px-3 py-1 text-[13px] font-semibold text-[#991b1b]">
                       <span aria-hidden="true">!</span> Late or past due
                     </p>
+                  ) : item.lowConfidenceFields.length > 0 || item.suggestedRating ? (
+                    <p className="rounded-[20px] bg-[#fffbeb] px-3 py-1 text-[13px] font-semibold text-[#854d0e]">Needs review</p>
                   ) : (
-                    <p className="text-sm text-slate-600">No late payment found</p>
+                    <p className="rounded-[20px] bg-[#f0fdf4] px-3 py-1 text-[13px] font-semibold text-[#166534]">No late payment found</p>
                   )}
                 </div>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  <label className="text-sm">
+                  <label className="text-[13px] font-semibold text-[#0f2d5c]">
                     Credit limit
                     <input
-                      className="mt-1 w-full rounded-md border border-blue-100 px-2 py-1"
+                      className={fieldClass}
                       type="number"
                       value={numberOrBlank(item.creditLimit ?? item.highCredit)}
                       placeholder="Not found"
@@ -208,24 +281,24 @@ export function CreditImportPanel({ input, onApply, compact = false }: CreditImp
                       }
                     />
                   </label>
-                  <label className="text-sm">
+                  <label className="text-[13px] font-semibold text-[#0f2d5c]">
                     Balance
                     <input
-                      className="mt-1 w-full rounded-md border border-blue-100 px-2 py-1"
+                      className={fieldClass}
                       type="number"
                       value={item.balance}
                       aria-label={`Balance for ${item.lender}`}
                       onChange={(event) => updateTradeline(item.id, { balance: Number(event.target.value) })}
                     />
                   </label>
-                  <p className="text-sm">
+                  <p className="text-[13px] font-semibold text-[#0f2d5c]">
                     Utilization
-                    <span className="mt-1 block font-medium text-blue-950">{utilization(item)}</span>
+                    <span className="mt-1 block min-h-[46px] text-[15px] font-normal leading-[46px] text-[#1e293b]">{utilization(item)}</span>
                   </p>
-                  <label className="text-sm">
+                  <label className="text-[13px] font-semibold text-[#0f2d5c]">
                     Monthly payment
                     <input
-                      className="mt-1 w-full rounded-md border border-blue-100 px-2 py-1"
+                      className={fieldClass}
                       type="number"
                       value={item.monthlyPayment}
                       aria-label={`Payment for ${item.lender}`}
@@ -233,12 +306,12 @@ export function CreditImportPanel({ input, onApply, compact = false }: CreditImp
                         updateTradeline(item.id, { monthlyPayment: Number(event.target.value), paymentEstimated: false })
                       }
                     />
-                    {item.paymentEstimated ? <span className="text-xs text-slate-500">Estimated at 3% of the balance</span> : null}
+                    {item.paymentEstimated ? <span className="mt-1 block font-normal text-[#475569]">Estimated at 3% of the balance</span> : null}
                   </label>
-                  <label className="text-sm">
+                  <label className="text-[13px] font-semibold text-[#0f2d5c]">
                     Past due
                     <input
-                      className="mt-1 w-full rounded-md border border-blue-100 px-2 py-1"
+                      className={fieldClass}
                       type="number"
                       value={numberOrBlank(item.pastDueAmount)}
                       placeholder="Not found"
@@ -248,10 +321,10 @@ export function CreditImportPanel({ input, onApply, compact = false }: CreditImp
                       }
                     />
                   </label>
-                  <label className="text-sm">
+                  <label className="text-[13px] font-semibold text-[#0f2d5c]">
                     30 days late
                     <input
-                      className="mt-1 w-full rounded-md border border-blue-100 px-2 py-1"
+                      className={fieldClass}
                       type="number"
                       value={numberOrBlank(item.late30Count)}
                       placeholder="Not found"
@@ -261,10 +334,10 @@ export function CreditImportPanel({ input, onApply, compact = false }: CreditImp
                       }
                     />
                   </label>
-                  <label className="text-sm">
+                  <label className="text-[13px] font-semibold text-[#0f2d5c]">
                     60 days late
                     <input
-                      className="mt-1 w-full rounded-md border border-blue-100 px-2 py-1"
+                      className={fieldClass}
                       type="number"
                       value={numberOrBlank(item.late60Count)}
                       placeholder="Not found"
@@ -274,10 +347,10 @@ export function CreditImportPanel({ input, onApply, compact = false }: CreditImp
                       }
                     />
                   </label>
-                  <label className="text-sm">
+                  <label className="text-[13px] font-semibold text-[#0f2d5c]">
                     90 days late
                     <input
-                      className="mt-1 w-full rounded-md border border-blue-100 px-2 py-1"
+                      className={fieldClass}
                       type="number"
                       value={numberOrBlank(item.late90Count)}
                       placeholder="Not found"
@@ -287,10 +360,10 @@ export function CreditImportPanel({ input, onApply, compact = false }: CreditImp
                       }
                     />
                   </label>
-                  <label className="text-sm sm:col-span-2">
+                  <label className="text-[13px] font-semibold text-[#0f2d5c] sm:col-span-2">
                     Payment history
                     <input
-                      className="mt-1 w-full rounded-md border border-blue-100 px-2 py-1"
+                      className={fieldClass}
                       value={item.paymentHistory ?? ''}
                       placeholder="Not found"
                       aria-label={`Payment history for ${item.lender}`}
@@ -299,10 +372,10 @@ export function CreditImportPanel({ input, onApply, compact = false }: CreditImp
                       }
                     />
                   </label>
-                  <label className="text-sm">
+                  <label className="text-[13px] font-semibold text-[#0f2d5c]">
                     Rating code
                     <input
-                      className="mt-1 w-full rounded-md border border-blue-100 px-2 py-1"
+                      className={fieldClass}
                       value={item.ratingCode.raw ?? ''}
                       placeholder="Not found"
                       aria-label={`Rating for ${item.lender}`}
@@ -313,18 +386,32 @@ export function CreditImportPanel({ input, onApply, compact = false }: CreditImp
                         })
                       }
                     />
-                    <span className="mt-1 block text-xs text-slate-600">{ratingCodeMeaning(item.ratingCode)}</span>
+                    <span className="mt-1 block font-normal text-[#475569]">{ratingCodeMeaning(item.ratingCode)}</span>
                   </label>
                 </div>
+                <label className="mt-3 flex min-h-[44px] items-center gap-2 text-[13px] font-semibold text-[#0f2d5c]">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 rounded-[5px] accent-[#1d4ed8]"
+                    checked={selectedIds.includes(item.id)}
+                    aria-label={`Include ${item.lender}`}
+                    onChange={() =>
+                      setSelectedIds((current) =>
+                        current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id],
+                      )
+                    }
+                  />
+                  Include this account
+                </label>
                 {item.suggestedRating ? (
-                  <div className="mt-3 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-950">
+                  <div className="mt-3 rounded-[12px] border border-[#854d0e] bg-[#fffbeb] px-3 py-2 text-[13px] text-[#0f2d5c]">
                     <p>
                       The rating was read as 11. For this installment account, confirm {item.suggestedRating.raw} if that is
                       right. It has not been applied.
                     </p>
                     <button
                       type="button"
-                      className="mt-2 rounded-full bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white"
+                      className="mt-2 min-h-[44px] rounded-[10px] bg-[#1d4ed8] px-3 text-[13px] font-semibold text-white"
                       onClick={() =>
                         updateTradeline(item.id, { ratingCode: item.suggestedRating!, suggestedRating: null })
                       }
@@ -333,21 +420,23 @@ export function CreditImportPanel({ input, onApply, compact = false }: CreditImp
                     </button>
                   </div>
                 ) : null}
-                {item.lowConfidenceFields.length > 0 ? <p className="mt-2 text-xs text-blue-800">Check these OCR fields before applying.</p> : null}
+                {item.lowConfidenceFields.length > 0 ? (
+                  <p className="mt-2 text-[13px] text-[#854d0e]">Check these OCR fields before applying.</p>
+                ) : null}
               </article>
             ))}
           </div>
           {preview ? (
-            <details className="rounded-xl border border-blue-100 p-3">
-              <summary className="cursor-pointer text-sm font-medium text-blue-950">Extracted text</summary>
-              <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap text-xs text-slate-600">{preview}</pre>
+            <details className="rounded-[12px] border border-[#cbd5e1] px-3 py-1">
+              <summary className="min-h-[44px] cursor-pointer text-[13px] font-semibold text-[#0f2d5c]">Extracted text</summary>
+              <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap text-[13px] text-[#475569]">{preview}</pre>
             </details>
           ) : null}
-          <label className="block text-sm" htmlFor="credit-apply-target">
+          <label className="flex flex-col gap-[7px] text-[13px] font-semibold text-[#0f2d5c]" htmlFor="credit-apply-target">
             Apply to
             <select
               id="credit-apply-target"
-              className="mt-1 w-full rounded-md border border-blue-100 px-3 py-2 sm:w-64"
+              className="min-h-[46px] w-full rounded-[9px] border border-[#475569] bg-white px-3 text-[15px] font-normal text-[#1e293b] sm:w-64"
               value={target}
               onChange={(event) => setTarget(event.target.value as CreditApplyTarget)}
             >
@@ -355,16 +444,15 @@ export function CreditImportPanel({ input, onApply, compact = false }: CreditImp
               <option value="co_signer">Co-signer</option>
             </select>
           </label>
-          <button
-            type="button"
-            className="rounded-full bg-blue-600 px-4 py-2 text-sm font-semibold text-white"
-            onClick={() => {
-              onApply(applyCreditReportToProfile(input, report, selectedIds, target))
-              setStatus('Applied. Importing the same file again replaces these accounts instead of adding them twice.')
-            }}
-          >
-            Apply reviewed accounts
-          </button>
+          {section === 'all' ? (
+            <button
+              type="button"
+              className="min-h-[44px] rounded-[10px] bg-[#1d4ed8] px-[18px] text-[13px] font-semibold text-white"
+              onClick={applyReviewed}
+            >
+              Apply reviewed accounts
+            </button>
+          ) : null}
         </div>
       ) : null}
     </section>

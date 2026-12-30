@@ -24,16 +24,16 @@ export function CollateralPanel({ input, report, onChange }: CollateralPanelProp
   }
 
   return (
-    <section className="rounded-2xl border border-blue-100 bg-white p-4 shadow-sm sm:p-5" data-testid="collateral-panel">
-      <h3 className="text-xl font-bold tracking-tight text-blue-950">Assets backing this loan</h3>
-      <p className="mt-2 text-sm text-slate-600">
+    <section className="rounded-[16px] border border-[#cbd5e1] bg-white p-5" data-testid="collateral-panel">
+      <h3 className="text-[17px] font-semibold text-[#0f2d5c]">Assets backing this loan</h3>
+      <p className="mt-2 text-[13px] text-[#475569]">
         The home or vehicle value already entered is the main asset. Add another asset only if it is also pledged.
       </p>
       <ul className="mt-4 space-y-3">
         {assets.map((asset) => (
-          <li key={asset.id} className="rounded-xl border border-blue-100 p-3 text-sm">
-            <p className="font-medium text-blue-950">{asset.description || 'Additional asset'}</p>
-            <p className="text-slate-600">
+          <li key={asset.id} className="rounded-[12px] border border-[#cbd5e1] p-3 text-[13px]">
+            <p className="text-[15px] font-semibold text-[#0f2d5c]">{asset.description || 'Additional asset'}</p>
+            <p className="text-[#475569]">
               Value {formatCad(asset.estimatedValue)} · lien {formatCad(asset.lienBalance)}
             </p>
             {asset.sourceOfTruth === 'additional' ? (
@@ -98,7 +98,7 @@ export function CollateralPanel({ input, report, onChange }: CollateralPanelProp
       <div className="mt-3 flex flex-wrap gap-2">
         <button
           type="button"
-          className="rounded-full border border-blue-100 px-3 py-2 text-sm"
+          className="min-h-[44px] rounded-[10px] border border-[#1d4ed8] px-3 text-[13px] font-semibold text-[#1d4ed8]"
           onClick={() =>
             onChange({
               ...input,
@@ -110,7 +110,7 @@ export function CollateralPanel({ input, report, onChange }: CollateralPanelProp
         </button>
         <button
           type="button"
-          className="rounded-full border border-blue-100 px-3 py-2 text-sm"
+          className="min-h-[44px] rounded-[10px] border border-[#1d4ed8] px-3 text-[13px] font-semibold text-[#1d4ed8]"
           onClick={() =>
             onChange({
               ...input,
@@ -122,7 +122,7 @@ export function CollateralPanel({ input, report, onChange }: CollateralPanelProp
         </button>
         <button
           type="button"
-          className="rounded-full border border-blue-100 px-3 py-2 text-sm"
+          className="min-h-[44px] rounded-[10px] border border-[#1d4ed8] px-3 text-[13px] font-semibold text-[#1d4ed8]"
           onClick={() =>
             onChange({
               ...input,

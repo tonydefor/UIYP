@@ -37,17 +37,21 @@ export function ApprovalConditionsCard({
   const progress = total === 0 ? 0 : Math.round((checkedCount / total) * 100)
 
   return (
-    <section id={`${idPrefix}-conditions-of-approval`} className="rounded-xl border border-line bg-card p-4 shadow-sm">
+    <section id={`${idPrefix}-conditions-of-approval`} className="rounded-[16px] border border-[#cbd5e1] bg-white p-5">
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-serif text-lg">Documents you'll likely need</h2>
+          <h2 className="text-[17px] font-semibold text-[#0f2d5c]">{compact ? 'Documents you may need' : "Documents you'll likely need"}</h2>
+          {compact ? null : (
           <p className="shrink-0 whitespace-nowrap rounded-full bg-forest-soft px-3 py-1 text-sm font-medium text-forest">
             {checkedCount} of {total} documents checked
           </p>
+          )}
         </div>
-        <p className="text-sm text-slate-600">Tap a dotted term if you want the plain-English meaning.</p>
+        {compact ? null : <p className="text-sm text-slate-600">Tap a dotted term if you want the plain-English meaning.</p>}
       </div>
 
+      {compact ? null : (
+      <>
       <div
         className="mt-3 h-2 overflow-hidden rounded-full bg-paper"
         role="progressbar"
@@ -67,6 +71,8 @@ export function ApprovalConditionsCard({
           Reset
         </button>
       </div>
+      </>
+      )}
 
       {compact ? (
         <div className="mt-4 space-y-4">
@@ -83,20 +89,20 @@ export function ApprovalConditionsCard({
                 {items.map((item) => {
                   const inputId = `${idPrefix}-${item.id}`
                   return (
-                    <li key={item.id} className="rounded-lg border border-line bg-white p-3">
+                    <li key={item.id} className="min-h-[44px]">
                       <label htmlFor={inputId} className="flex cursor-pointer items-start gap-3">
                         <input
                           id={inputId}
-                          className="mt-1 accent-forest"
+                          className="mt-1 h-4 w-4 rounded-[5px] accent-[#1d4ed8]"
                           type="checkbox"
                           checked={checked.has(item.id)}
                           onChange={() => onToggle(item.id)}
                         />
-                        <span className="font-medium text-blue-950">{item.title}</span>
+                        <span className="text-[15px] text-[#0f2d5c]">{item.title}</span>
                       </label>
-                      <details className="mt-2 pl-7">
-                        <summary className="cursor-pointer text-sm text-blue-800">Details</summary>
-                        <p className="mt-1 text-sm leading-5 text-slate-600">{item.detail}</p>
+                      <details className="mt-1 pl-7">
+                        <summary className="cursor-pointer text-[13px] font-semibold text-[#1d4ed8]">Details</summary>
+                        <p className="mt-1 text-[13px] leading-5 text-[#475569]">{item.detail}</p>
                       </details>
                     </li>
                   )

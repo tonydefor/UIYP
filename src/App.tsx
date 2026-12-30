@@ -3,7 +3,7 @@ import { buildApprovalConditions } from './lib/underwriting/approvalConditions'
 import { AmortizationMatrix } from './components/AmortizationMatrix'
 import { ApprovalConditionsCard } from './components/ApprovalConditionsCard'
 import { Assumptions } from './components/Assumptions'
-import { BorrowerDashboard } from './components/BorrowerDashboard'
+import { BorrowerFlow } from './components/BorrowerFlow'
 import { CollateralPanel } from './components/CollateralPanel'
 import { ClosingCostsPanel } from './components/ClosingCostsPanel'
 import { CreditImportPanel } from './components/CreditImportPanel'
@@ -18,7 +18,7 @@ import { ScenarioBar } from './components/ScenarioBar'
 import { ScenarioComparison } from './components/ScenarioComparison'
 import { VerdictHero } from './components/VerdictHero'
 import { WhatIfExplorer } from './components/WhatIfExplorer'
-import { APP_DISCLAIMER, APP_SUBTITLE } from './lib/plainLanguage'
+import { APP_DISCLAIMER } from './lib/plainLanguage'
 import { useGlossary } from './components/glossary-context'
 import { defaultProduct } from './lib/underwriting/defaults'
 import { SAMPLE_PRESETS, DEFAULT_INPUT } from './lib/underwriting/presets'
@@ -42,7 +42,6 @@ import { applyWhatIf, EMPTY_WHAT_IF, tierUnlockLevers } from './lib/underwriting
 
 type WorkspaceTab = 'lenders' | 'documents' | 'whatif' | 'payments' | 'compare' | 'import'
 type ViewMode = 'borrower' | 'underwriter'
-type BorrowerStep = 'input' | 'result'
 
 function downloadJson(filename: string, contents: string) {
   const blob = new Blob([contents], { type: 'application/json' })
@@ -57,7 +56,7 @@ function downloadJson(filename: string, contents: string) {
 export default function App() {
   const { openGlossary } = useGlossary()
   const [input, setInput] = useState<UnderwritingInput>(DEFAULT_INPUT)
-  const [activePreset, setActivePreset] = useState<string>(SAMPLE_PRESETS[0].id)
+  const [activePreset, setActivePreset] = useState<string>('')
   const [adjustments, setAdjustments] = useState<WhatIfAdjustments>(EMPTY_WHAT_IF)
   const [savedScenarios, setSavedScenarios] = useState<SavedScenario[]>(() => loadSavedScenarios())
   const [scenarioName, setScenarioName] = useState(() => defaultScenarioName(DEFAULT_INPUT, SAMPLE_PRESETS[0].name))
@@ -68,7 +67,6 @@ export default function App() {
   const [generatedAt, setGeneratedAt] = useState(() => new Date().toISOString())
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('lenders')
   const [viewMode, setViewMode] = useState<ViewMode>('borrower')
-  const [borrowerStep, setBorrowerStep] = useState<BorrowerStep>('input')
   const [criteriaOverrides, setCriteriaOverrides] = useState<CriteriaOverrides>({})
   const [checkedConditionIdsByProduct, setCheckedConditionIdsByProduct] = useState<
     Partial<Record<ProductKind, string[]>>
@@ -248,33 +246,23 @@ export default function App() {
 
   return (
     <div className="min-h-screen overflow-x-clip">
-      <header className="no-print border-b border-line bg-card">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-end sm:justify-between sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-3">
-            <img
-              src="/ratio-icon.png"
-              alt=""
-              width={56}
-              height={56}
-              className="h-12 w-12 shrink-0 sm:h-14 sm:w-14"
-            />
-            <div className="min-w-0">
-              <h1 className="text-3xl font-extrabold tracking-tight text-blue-950 sm:text-4xl">Ratio</h1>
-              <p className="text-sm font-semibold text-blue-800 sm:text-base">Your Underwriter in Your Pocket</p>
-              <p className="mt-1 max-w-2xl text-sm text-muted">{APP_SUBTITLE}</p>
-            </div>
+      <header className="no-print border-b border-[#cbd5e1] bg-white">
+        <div className="mx-auto flex min-h-[72px] w-full max-w-[1152px] items-center justify-between gap-3 px-5 sm:px-0">
+          <div className="flex min-w-0 items-center gap-[14px]">
+            <img src="/ratio-icon.png" alt="" width={36} height={36} className="h-9 w-9 shrink-0" />
+            <h1 className="text-[24px] font-semibold leading-[30px] tracking-[-0.015em] text-[#0f2d5c]">Ratio</h1>
+            <p className="hidden text-[13px] leading-[19px] text-[#475569] sm:block">Your Underwriter in Your Pocket</p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <button
-              type="button"
-              className="rounded-full border border-line bg-white px-3 py-2 text-sm"
-              onClick={() => openGlossary()}
-            >
+            {activePreset ? (
+              <span className="rounded-[20px] bg-[#eff6ff] px-[10px] py-[5px] text-[13px] font-semibold text-[#1d4ed8]">Sample data</span>
+            ) : null}
+            <button type="button" className="min-h-[44px] text-[13px] font-semibold text-[#1d4ed8]" onClick={() => openGlossary()}>
               Glossary
             </button>
             <button
               type="button"
-              className="rounded-full px-3 py-2 text-sm text-blue-800 underline-offset-2 hover:underline"
+              className="min-h-[44px] text-[13px] font-semibold text-[#1d4ed8]"
               onClick={() => setViewMode((current) => (current === 'borrower' ? 'underwriter' : 'borrower'))}
             >
               {viewMode === 'borrower' ? 'Underwriter View' : '← Borrower View'}
@@ -289,11 +277,10 @@ export default function App() {
         </div>
       ) : null}
 
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+      <main className={`mx-auto space-y-6 px-5 py-6 sm:px-0 ${viewMode === 'borrower' ? '' : 'max-w-[1152px]'}`}>
         {viewMode === 'borrower' ? (
           <div className="no-print">
-            <BorrowerDashboard
-              step={borrowerStep}
+            <BorrowerFlow
               input={input}
               report={report}
               levers={levers}
@@ -301,7 +288,6 @@ export default function App() {
               conditions={approvalConditions}
               checkedConditionIds={checkedConditionIds}
               onChange={(next) => {
-                setActivePreset('')
                 setInput(next)
                 setScenarioName((current) =>
                   current === defaultScenarioName(input, presetName) ? defaultScenarioName(next) : current,
@@ -310,8 +296,6 @@ export default function App() {
               }}
               onSwitchProduct={switchProduct}
               onApplyPreset={applyPreset}
-              onSeeResult={() => setBorrowerStep('result')}
-              onEditNumbers={() => setBorrowerStep('input')}
               onPrintSummary={printBrokerReport}
               onToggleCondition={toggleCondition}
               onCheckAllConditions={checkAllConditions}
@@ -406,7 +390,20 @@ export default function App() {
 
         {viewMode === 'underwriter' ? (
         <section id="workspace" className="no-print min-w-0">
-          <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="More tools">
+          <label className="mb-3 block text-[13px] font-semibold text-[#0f2d5c] sm:hidden" htmlFor="workspace-tab-select">
+            More tools
+            <select
+              id="workspace-tab-select"
+              className="mt-1 min-h-[44px] w-full rounded-[9px] border border-[#475569] bg-white px-3"
+              value={workspaceTab}
+              onChange={(event) => setWorkspaceTab(event.target.value as WorkspaceTab)}
+            >
+              {workspaceTabs.map((tab) => (
+                <option key={tab.id} value={tab.id}>{tab.label}</option>
+              ))}
+            </select>
+          </label>
+          <div className="hidden gap-2 overflow-x-auto pb-1 sm:flex" role="tablist" aria-label="More tools">
             {workspaceTabs.map((tab) => (
               <button
                 key={tab.id}
@@ -524,16 +521,10 @@ export default function App() {
         ) : null}
       </main>
 
-      <footer className="no-print border-t border-line bg-card">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-          <p className="text-xs leading-5 text-muted">{APP_DISCLAIMER}</p>
-          <button
-            type="button"
-            className="self-start text-xs text-blue-800 underline-offset-2 hover:underline"
-            onClick={() => setViewMode((current) => (current === 'borrower' ? 'underwriter' : 'borrower'))}
-          >
-            {viewMode === 'borrower' ? 'Underwriter View' : '← Borrower View'}
-          </button>
+      <footer className="no-print border-t border-[#cbd5e1] bg-white">
+        <div className="mx-auto flex w-full max-w-[1152px] flex-col gap-2 px-5 pb-[18px] pt-[14px] text-[13px] text-[#475569] sm:flex-row sm:items-center sm:justify-between sm:px-0">
+          <p>Ratio / Your Underwriter in Your Pocket</p>
+          <p>Canadian lending estimates · Amounts in Canadian dollars</p>
         </div>
       </footer>
     </div>

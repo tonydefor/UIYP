@@ -24,13 +24,13 @@ export function NumberField({
   hint,
 }: NumberFieldProps) {
   return (
-    <label className="block" htmlFor={id}>
-      <span className="mb-1 block text-sm font-medium text-ink">{label}</span>
-      <span className="flex items-center rounded-md border border-line bg-white px-3 py-2 focus-within:border-forest">
-        {prefix ? <span className="mr-2 text-sm text-muted">{prefix}</span> : null}
+    <label className="flex flex-col gap-[7px]" htmlFor={id}>
+      <span className="text-[13px] font-semibold leading-[18px] text-[#0f2d5c]">{label}</span>
+      <span className="flex min-h-[46px] items-center rounded-[9px] border border-[#475569] bg-white px-3 focus-within:border-[#1d4ed8]">
+        {prefix ? <span className="mr-2 text-[15px] text-[#475569]">{prefix}</span> : null}
         <input
           id={id}
-          className="tabular w-full bg-transparent text-ink outline-none"
+          className="tabular w-full bg-transparent text-[15px] leading-[23px] text-[#1e293b] outline-none"
           type="number"
           inputMode="decimal"
           min={min}
@@ -38,9 +38,9 @@ export function NumberField({
           value={Number.isFinite(value) ? value : 0}
           onChange={(event) => onChange(event.target.value === '' ? 0 : Number(event.target.value))}
         />
-        {suffix ? <span className="ml-2 text-sm text-muted">{suffix}</span> : null}
+        {suffix ? <span className="ml-2 text-[15px] text-[#475569]">{suffix}</span> : null}
       </span>
-      {hint ? <span className="mt-1 block text-xs text-muted">{hint}</span> : null}
+      {hint ? <span className="text-[13px] text-[#475569]">{hint}</span> : null}
     </label>
   )
 }
@@ -62,11 +62,11 @@ type TextFieldProps = {
 
 export function TextField({ id, label, value, onChange }: TextFieldProps) {
   return (
-    <label className="block" htmlFor={id}>
-      <span className="mb-1 block text-sm font-medium text-ink">{label}</span>
+    <label className="flex flex-col gap-[7px]" htmlFor={id}>
+      <span className="text-[13px] font-semibold leading-[18px] text-[#0f2d5c]">{label}</span>
       <input
         id={id}
-        className="w-full rounded-md border border-line bg-white px-3 py-2 text-ink outline-none focus:border-forest"
+        className="min-h-[46px] w-full rounded-[9px] border border-[#475569] bg-white px-3 text-[15px] text-[#1e293b] outline-none focus:border-[#1d4ed8]"
         type="text"
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -83,11 +83,11 @@ export function SelectField<T extends string>({
   options,
 }: SelectFieldProps<T>) {
   return (
-    <label className="block" htmlFor={id}>
-      <span className="mb-1 block text-sm font-medium text-ink">{label}</span>
+    <label className="flex flex-col gap-[7px]" htmlFor={id}>
+      <span className="text-[13px] font-semibold leading-[18px] text-[#0f2d5c]">{label}</span>
       <select
         id={id}
-        className="w-full rounded-md border border-line bg-white px-3 py-2 text-ink outline-none focus:border-forest"
+        className="min-h-[46px] w-full rounded-[9px] border border-[#475569] bg-white px-3 text-[15px] text-[#1e293b] outline-none focus:border-[#1d4ed8]"
         value={value}
         onChange={(event) => onChange(event.target.value as T)}
       >

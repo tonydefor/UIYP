@@ -7,7 +7,7 @@ export const APP_DISCLAIMER =
   'Illustrative estimate based on public Canadian lending guidelines — not a formal lender pre-approval.'
 
 export const BORROWER_RESULT_NOTE =
-  'Illustrative estimate based on public Canadian guidelines — not a formal lender approval.'
+  'Illustrative estimate based on public Canadian guidelines, not a formal lender approval.'
 
 export const VERDICT_LIKELY = 'You are likely approved'
 export const VERDICT_ALTERNATIVE = 'You may qualify with alternative lenders'

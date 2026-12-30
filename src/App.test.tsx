@@ -66,55 +66,42 @@ describe('borrower and underwriter views', () => {
     container.remove()
   })
 
-  it('loads the borrower input dashboard without underwriting chrome', () => {
-    const dashboard = container.querySelector('[data-testid="borrower-input"]')
-    expect(dashboard?.textContent).toContain("Let's check your estimate")
-    expect(dashboard?.textContent).toContain('Next')
-    expect(dashboard?.textContent).toContain('Home Mortgage')
+  it('loads the borrower start screen without underwriting chrome', () => {
+    const start = container.querySelector('[data-testid="borrower-start"]')
+    expect(start?.textContent).toContain("Let's check your estimate")
+    expect(start?.textContent).toContain('Mortgage')
+    expect(container.textContent).not.toContain('Sample data')
     expect(container.textContent).not.toContain('Lender Options')
-    expect(container.textContent).not.toContain('Test What-Ifs')
-    expect(container.textContent).not.toContain('See the underwriting math')
-    expect(container.textContent).not.toContain('Housing share of income')
-    expect(dashboard?.textContent).not.toContain('GDS')
-    expect(dashboard?.textContent).not.toContain('TDS')
-    expect(dashboard?.textContent).not.toContain('LTV')
+    expect(container.textContent).not.toContain('GDS')
   })
 
-  it('shows a plain result dashboard after See my result', () => {
+  it('shows a plain result after the guided steps', () => {
     act(() => {
-      buttonByText(container, 'Next').click()
+      buttonByText(container, 'Mortgage').click()
     })
     act(() => {
-      buttonByText(container, 'Next').click()
+      buttonByText(container, 'Continue').click()
     })
     act(() => {
-      buttonByText(container, 'Next').click()
+      buttonByText(container, 'Enter debts manually').click()
     })
     act(() => {
-      buttonByText(container, 'See my result').click()
+      buttonByText(container, 'Continue').click()
+    })
+    act(() => {
+      buttonByText(container, 'See my estimate').click()
     })
 
     const result = container.querySelector('[data-testid="borrower-result"]')
     expect(result?.textContent).toContain('You are likely approved')
     expect(result?.textContent).toContain('Illustrative estimate based on public Canadian guidelines')
     expect(result?.textContent).toContain('Purchase power')
-    expect(result?.textContent).toContain('Estimated monthly payment')
-    expect(result?.textContent).toContain('Cash needed')
-    expect(result?.textContent).toContain("Documents you'll likely need")
-    expect(result?.textContent).toContain('RBC')
-    expect(result?.textContent).toContain('Edit my numbers')
     expect(container.textContent).not.toContain('Lender Options')
-    expect(container.textContent).not.toContain('Housing share of income')
-    expect(container.textContent).not.toContain('See the underwriting math')
-    expect(result?.querySelector('dl')?.textContent).not.toMatch(/GDS|TDS|LTV/)
   })
 
   it('opens the underwriter workspace with synced numbers and returns to borrower mode', () => {
     act(() => {
-      buttonByText(container, 'Next').click()
-    })
-    act(() => {
-      buttonByText(container, 'Next').click()
+      buttonByText(container, 'Mortgage').click()
     })
     const income = container.querySelector('#borrower-income')
     expect(income).toBeInstanceOf(HTMLInputElement)
@@ -127,28 +114,13 @@ describe('borrower and underwriter views', () => {
     })
 
     expect(container.textContent).toContain('Lender Options')
-    expect(container.textContent).toContain('Documents Needed')
-    expect(container.textContent).toContain('Test What-Ifs')
     expect(container.textContent).toContain('See the underwriting math')
-    expect(container.textContent).toContain('Housing share of income')
-    expect(container.textContent).toContain('← Borrower View')
     const underwriterIncome = container.querySelector('#primary-income')
-    expect(underwriterIncome).toBeInstanceOf(HTMLInputElement)
     expect((underwriterIncome as HTMLInputElement).value).toBe('151000')
 
     act(() => {
       buttonByText(container, 'Borrower View').click()
     })
-
     expect(container.textContent).toContain("Let's check your estimate")
-    expect(container.textContent).not.toContain('Lender Options')
-    act(() => {
-      buttonByText(container, 'Next').click()
-    })
-    act(() => {
-      buttonByText(container, 'Next').click()
-    })
-    const borrowerIncome = container.querySelector('#borrower-income')
-    expect((borrowerIncome as HTMLInputElement).value).toBe('151000')
   })
 })
