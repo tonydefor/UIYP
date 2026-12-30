@@ -1,3 +1,4 @@
+import { looksLikeEquifaxConsumerReport, parseEquifaxConsumerReport } from './equifaxConsumerReport'
 import { replaceImportedDebts } from './debts'
 import { cloneUnderwritingInput } from './scenarios'
 import type { CreditBureauId } from './providers/creditBureau'
@@ -52,6 +53,15 @@ export type CreditTradeline = {
   /** OCR suggestion only. Not applied until the reviewer confirms it. */
   suggestedRating: CreditRatingCode | null
   lowConfidenceFields: string[]
+  paymentAmount?: number | null
+  paymentFrequency?: 'monthly' | 'biweekly' | 'weekly' | 'semimonthly' | null
+  paymentFrequencyAssumed?: boolean
+  firstDelinquency?: string | null
+  historicalDelinquencies?: { date: string; rate: string }[]
+  paidOrClosed?: boolean
+  exclusionReason?: string | null
+  incomplete?: boolean
+  ratingDescription?: string | null
 }
 
 export type ParsedCreditReport = {
@@ -65,6 +75,7 @@ export type ParsedCreditReport = {
   totalSelectedMonthlyDebt: number
   derogatoryFlags: string[]
   warnings: string[]
+  missingPages?: number[]
 }
 
 export type SampleCreditReport = {
@@ -102,6 +113,20 @@ export function redactSin(text: string): { text: string; redacted: boolean } {
     text: text.replace(pattern, '[SIN redacted]'),
     redacted,
   }
+}
+
+export function redactCreditText(text: string): { text: string; redacted: boolean } {
+  const sin = redactSin(text)
+  let next = sin.text
+  const before = next
+  next = next.replace(/\b(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b/g, '[phone redacted]')
+  next = next.replace(/\b(?:birth\s*date|date\s*of\s*birth|dob)\s*[:-]?\s*\d{4}-\d{2}-\d{2}\b/gi, 'Birth Date [redacted]')
+  next = next.replace(/\b(?:address|current address|former address)\s*[:-]?\s*[^\n]+/gi, 'Address [redacted]')
+  next = next.replace(/\baccount\s+number\s*[:-]?\s*\S+/gi, 'Account Number [redacted]')
+  next = next.replace(/(?:\*|x|X|¥|\+|#){2,}[\d¥*xX+#-]{2,}/g, '[account redacted]')
+  next = next.replace(/\bmember\s+number\s*[:-]?\s*[*x\d-]{3,}/gi, 'Member Number [redacted]')
+  next = next.replace(/\b(?:sin|social insurance number)\s*[:#]?\s*\[SIN redacted\]/gi, 'SIN [redacted]')
+  return { text: next, redacted: sin.redacted || next !== before }
 }
 
 export function parseRatingCode(value: unknown): CreditRatingCode {
@@ -381,7 +406,7 @@ function buildTradeline(raw: RawTradeline, index: number, warnings: string[]): C
     paymentEstimated,
     status,
     selectedByDefault: type !== 'mortgage' && (monthlyPayment ?? 0) > 0,
-    highCredit: highCredit === null ? (creditLimit ?? null) : Math.max(0, highCredit),
+    highCredit: raw.highCredit === null ? null : highCredit === null ? (creditLimit ?? null) : Math.max(0, highCredit),
     pastDueAmount: pastDueAmount === null ? null : Math.max(0, pastDueAmount),
     late30Count: late30Count === null ? null : Math.max(0, late30Count),
     late60Count: late60Count === null ? null : Math.max(0, late60Count),
@@ -968,13 +993,16 @@ export function markLowConfidence(report: ParsedCreditReport, rawText = ''): Par
 }
 
 export function parseCreditReportInput(rawText: string): ParsedCreditReport {
-  const redacted = redactSin(rawText)
+  const redacted = redactCreditText(rawText)
   const text = redacted.text.trim()
   if (!text) {
     return emptyReport(['Paste or upload a credit report before parsing.'])
   }
-  const tabular = text.startsWith('{') ? null : parseTabularReport(text)
-  const parsed = text.startsWith('{')
+  const equifax = looksLikeEquifaxConsumerReport(rawText) ? parseEquifaxConsumerReport(rawText) : null
+  const tabular = text.startsWith('{') || equifax ? null : parseTabularReport(text)
+  const parsed = equifax
+    ? equifax
+    : text.startsWith('{')
     ? parseJsonReport(text)
     : tabular
       ? tabular

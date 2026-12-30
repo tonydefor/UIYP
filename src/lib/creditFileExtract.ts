@@ -34,6 +34,68 @@ function bytesStartWith(bytes: Uint8Array, signature: number[]): boolean {
   return signature.every((value, index) => bytes[index] === value)
 }
 
+function deskewCanvas(source: HTMLCanvasElement): HTMLCanvasElement {
+  const context = source.getContext('2d')
+  if (!context) return source
+  const { width, height } = source
+  const pixels = context.getImageData(0, 0, width, height).data
+  const scoreAngle = (degrees: number) => {
+    const radians = (degrees * Math.PI) / 180
+    const cos = Math.cos(radians)
+    const sin = Math.sin(radians)
+    const rows = new Array<number>(height).fill(0)
+    for (let y = 0; y < height; y += 3) {
+      for (let x = 0; x < width; x += 3) {
+        const sampleX = Math.round(x * cos - y * sin)
+        const sampleY = Math.round(x * sin + y * cos)
+        if (sampleX < 0 || sampleY < 0 || sampleX >= width || sampleY >= height) continue
+        const offset = (sampleY * width + sampleX) * 4
+        if (pixels[offset] < 180) rows[y] += 1
+      }
+    }
+    const mean = rows.reduce((sum, value) => sum + value, 0) / rows.length
+    return rows.reduce((sum, value) => sum + (value - mean) ** 2, 0)
+  }
+  let bestAngle = 0
+  let bestScore = scoreAngle(0)
+  for (let angle = -8; angle <= 8; angle += 0.5) {
+    if (angle === 0) continue
+    const score = scoreAngle(angle)
+    if (score > bestScore) {
+      bestScore = score
+      bestAngle = angle
+    }
+  }
+  if (Math.abs(bestAngle) < 0.5) return source
+  const output = document.createElement('canvas')
+  output.width = width
+  output.height = height
+  const out = output.getContext('2d')
+  if (!out) return source
+  out.fillStyle = 'white'
+  out.fillRect(0, 0, width, height)
+  out.translate(width / 2, height / 2)
+  out.rotate((-bestAngle * Math.PI) / 180)
+  out.drawImage(source, -width / 2, -height / 2)
+  return output
+}
+
+async function canvasFromImage(source: Blob): Promise<HTMLCanvasElement | Blob> {
+  if (typeof createImageBitmap !== 'function') return source
+  const bitmap = await createImageBitmap(source)
+  const canvas = document.createElement('canvas')
+  canvas.width = bitmap.width
+  canvas.height = bitmap.height
+  const context = canvas.getContext('2d')
+  if (!context) {
+    bitmap.close()
+    return source
+  }
+  context.drawImage(bitmap, 0, 0)
+  bitmap.close()
+  return deskewCanvas(canvas)
+}
+
 async function ocrImage(source: Blob | HTMLCanvasElement): Promise<string> {
   const { createWorker } = await import('tesseract.js')
   const worker = await createWorker('eng', 1, {
@@ -83,7 +145,7 @@ async function extractPdf(file: File): Promise<{ text: string; usedOcr: boolean 
       throw new Error('This browser could not draw the PDF page for local reading.')
     }
     await page.render({ canvas, canvasContext: context, viewport }).promise
-    ocrPages.push(await ocrImage(canvas))
+    ocrPages.push(await ocrImage(deskewCanvas(canvas)))
   }
   return { text: ocrPages.join('\n'), usedOcr: true }
 }
@@ -170,7 +232,7 @@ export async function extractCreditFile(file: File): Promise<CreditFileExtractRe
               : 'This image could not be opened in the browser.',
         }
       }
-      const text = await ocrImage(file)
+      const text = await ocrImage(await canvasFromImage(file))
       return {
         kind,
         text,

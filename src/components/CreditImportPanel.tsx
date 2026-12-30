@@ -7,7 +7,7 @@ import {
   parseCreditReportInput,
   parseRatingCode,
   ratingCodeMeaning,
-  redactSin,
+  redactCreditText,
 } from '../lib/underwriting/creditReport'
 import type { CreditApplyTarget, CreditTradeline, ParsedCreditReport } from '../lib/underwriting/creditReport'
 import { formatCadExact, formatPercent } from '../lib/underwriting/format'
@@ -23,7 +23,7 @@ type CreditImportPanelProps = {
 }
 
 function utilization(item: CreditTradeline): string {
-  const limit = item.creditLimit ?? item.highCredit
+  const limit = item.creditLimit
   if (item.balance === null || limit === null || limit === undefined || limit <= 0) {
     return 'Not found'
   }
@@ -91,8 +91,8 @@ export function CreditImportPanel({
   }, [report, selectedIds])
 
   function loadText(text: string, nextLabel: string, usedOcr: boolean) {
-    const redacted = redactSin(text)
-    const parsed = parseCreditReportInput(redacted.text)
+    const redacted = redactCreditText(text)
+    const parsed = parseCreditReportInput(text)
     const next = usedOcr ? markLowConfidence(parsed, redacted.text) : parsed
     setReport(next)
     setPreview(redacted.text)
@@ -116,7 +116,7 @@ export function CreditImportPanel({
       return
     }
     loadText(extracted.text, file.name, extracted.usedOcr)
-    const parsed = parseCreditReportInput(redactSin(extracted.text).text)
+    const parsed = parseCreditReportInput(extracted.text)
     if (parsed.tradelines.length === 0) {
       setError('We could read the file, but no accounts were clear enough to review.')
       setReport(null)
@@ -252,9 +252,9 @@ export function CreditImportPanel({
             </p>
           ))}
           <div className="space-y-3">
-            {report.tradelines.map((item) => {
-              const needsOpen = isDelinquent(item) || item.lowConfidenceFields.length > 0 || Boolean(item.suggestedRating) || item.status === 'collection'
-              const collapsed = compactReview && !needsOpen && !editingIds.includes(item.id)
+            {[...report.tradelines].sort((left, right) => Number(Boolean(left.paidOrClosed)) - Number(Boolean(right.paidOrClosed))).map((item) => {
+              const needsOpen = isDelinquent(item) || item.lowConfidenceFields.length > 0 || Boolean(item.suggestedRating) || item.status === 'collection' || Boolean(item.incomplete) || item.monthlyPayment === null
+              const collapsed = (Boolean(item.paidOrClosed) || (compactReview && !needsOpen)) && !item.incomplete && !editingIds.includes(item.id)
               if (collapsed) {
                 return (
                   <article key={item.id} className="rounded-[16px] border border-[#cbd5e1] p-4" data-testid="credit-account-card">
@@ -284,7 +284,9 @@ export function CreditImportPanel({
                       onChange={(event) => updateTradeline(item.id, { lender: event.target.value })}
                     />
                   </label>
-                  {isDelinquent(item) ? (
+                  {item.incomplete ? (
+                    <p className="rounded-[20px] bg-[#fffbeb] px-3 py-1 text-[13px] font-semibold text-[#854d0e]">Incomplete account</p>
+                  ) : isDelinquent(item) ? (
                     <p className="rounded-[20px] bg-[#fef2f2] px-3 py-1 text-[13px] font-semibold text-[#991b1b]">
                       <span aria-hidden="true">!</span> Late or past due
                     </p>
@@ -296,17 +298,29 @@ export function CreditImportPanel({
                 </div>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   <label className="text-[13px] font-semibold text-[#0f2d5c]">
+                    High credit
+                    <input
+                      className={fieldClass}
+                      type="number"
+                      value={numberOrBlank(item.highCredit)}
+                      placeholder="Not found"
+                      aria-label={`High credit for ${item.lender}`}
+                      onChange={(event) =>
+                        updateTradeline(item.id, { highCredit: event.target.value === '' ? null : Number(event.target.value) })
+                      }
+                    />
+                  </label>
+                  <label className="text-[13px] font-semibold text-[#0f2d5c]">
                     Credit limit
                     <input
                       className={fieldClass}
                       type="number"
-                      value={numberOrBlank(item.creditLimit ?? item.highCredit)}
+                      value={numberOrBlank(item.creditLimit)}
                       placeholder="Not found"
                       aria-label={`Limit for ${item.lender}`}
                       onChange={(event) =>
                         updateTradeline(item.id, {
                           creditLimit: event.target.value === '' ? undefined : Number(event.target.value),
-                          highCredit: event.target.value === '' ? null : Number(event.target.value),
                         })
                       }
                     />
@@ -338,7 +352,39 @@ export function CreditImportPanel({
                         updateTradeline(item.id, { monthlyPayment: event.target.value === '' ? null : Number(event.target.value), paymentEstimated: false })
                       }
                     />
-                    {item.paymentEstimated ? <span className="mt-1 block font-normal text-[#475569]">Estimated at 3% of the balance</span> : null}
+                    {item.paymentEstimated ? <span className="mt-1 block font-normal text-[#475569]">Assumption: 3% of the balance</span> : null}
+                    {item.paymentAmount != null ? (
+                      <span className="mt-1 block font-normal text-[#475569]">
+                        Report payment {formatCadExact(item.paymentAmount)}
+                        {item.paymentFrequency === 'biweekly'
+                          ? ' bi-weekly'
+                          : item.paymentFrequency === 'weekly'
+                            ? ' weekly'
+                            : item.paymentFrequency === 'semimonthly'
+                              ? ' semi-monthly'
+                              : item.paymentFrequencyAssumed
+                                ? ' · frequency not stated, treated as monthly'
+                                : ' monthly'}
+                        {item.monthlyPayment !== null ? ` · ${formatCadExact(item.monthlyPayment)} monthly` : ''}
+                      </span>
+                    ) : null}
+                    {item.monthlyPayment === null && item.balance !== null && item.balance > 0 && (item.type === 'credit_card' || item.type === 'line_of_credit') ? (
+                      <button
+                        type="button"
+                        className="mt-2 text-[13px] font-semibold text-[#1d4ed8]"
+                        onClick={() =>
+                          updateTradeline(item.id, {
+                            monthlyPayment: Math.round(item.balance! * 3) / 100,
+                            paymentEstimated: true,
+                          })
+                        }
+                      >
+                        Use 3% assumption
+                      </button>
+                    ) : null}
+                    {item.monthlyPayment === null && (item.balance ?? 0) > 0 ? (
+                      <span className="mt-1 block font-normal text-[#854d0e]">Enter the monthly payment. It was not found.</span>
+                    ) : null}
                   </label>
                   <label className="text-[13px] font-semibold text-[#0f2d5c]">
                     Past due
@@ -435,11 +481,17 @@ export function CreditImportPanel({
                   />
                   Include this account
                 </label>
+                {item.exclusionReason ? <p className="mt-1 text-[13px] text-[#475569]">{item.exclusionReason}</p> : null}
+                {item.firstDelinquency ? <p className="mt-1 text-[13px] text-[#475569]">First delinquency {item.firstDelinquency}</p> : null}
+                {item.historicalDelinquencies && item.historicalDelinquencies.length > 0 ? (
+                  <p className="mt-1 text-[13px] text-[#475569]">
+                    Historical delinquencies {item.historicalDelinquencies.map((entry) => `${entry.date}:${entry.rate}`).join(', ')}
+                  </p>
+                ) : null}
                 {item.suggestedRating ? (
                   <div className="mt-3 rounded-[12px] border border-[#854d0e] bg-[#fffbeb] px-3 py-2 text-[13px] text-[#0f2d5c]">
                     <p>
-                      The rating was unclear. For this installment account, confirm {item.suggestedRating.raw} if that is
-                      right. It has not been applied.
+                      The rating was unclear. Confirm {item.suggestedRating.raw} if that is right. It has not been applied.
                     </p>
                     <button
                       type="button"
