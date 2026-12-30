@@ -246,8 +246,8 @@ export function borrowerHeadlineCards(report: UnderwritingReport): BorrowerHeadl
   return [
     {
       id: 'amount',
-      label: noFit ? 'Income alone could support' : mortgage ? 'Purchase power' : 'Estimated amount',
-      value: formatCad(mortgage || noFit ? borrowerPurchasePower(report) : requestedBorrowerAmount(report)),
+      label: noFit ? 'Income alone could support' : mortgage ? 'Loan amount' : 'Estimated amount',
+      value: formatCad(noFit ? borrowerPurchasePower(report) : requestedBorrowerAmount(report)),
     },
     {
       id: 'payment',

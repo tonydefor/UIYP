@@ -24,7 +24,7 @@ type CreditImportPanelProps = {
 
 function utilization(item: CreditTradeline): string {
   const limit = item.creditLimit ?? item.highCredit
-  if (limit === null || limit === undefined || limit <= 0) {
+  if (item.balance === null || limit === null || limit === undefined || limit <= 0) {
     return 'Not found'
   }
   return formatPercent((item.balance / limit) * 100)
@@ -87,7 +87,7 @@ export function CreditImportPanel({
     if (!report) return 0
     return report.tradelines
       .filter((item) => selectedIds.includes(item.id) && item.type !== 'mortgage')
-      .reduce((sum, item) => sum + item.monthlyPayment, 0)
+      .reduce((sum, item) => sum + (item.monthlyPayment ?? 0), 0)
   }, [report, selectedIds])
 
   function loadText(text: string, nextLabel: string, usedOcr: boolean) {
@@ -262,7 +262,7 @@ export function CreditImportPanel({
                       <div>
                         <p className="text-[15px] font-semibold text-[#0f2d5c]">{item.lender}</p>
                         <p className="mt-1 text-[13px] text-[#475569]">
-                          Balance {formatCadExact(item.balance)} · Payment {formatCadExact(item.monthlyPayment)} · Rating {item.ratingCode.raw ?? 'Not found'}
+                          Balance {item.balance === null ? 'Not found' : formatCadExact(item.balance)} · Payment {item.monthlyPayment === null ? 'Not found' : formatCadExact(item.monthlyPayment)} · Rating {item.ratingCode.raw ?? 'Not found'}
                         </p>
                       </div>
                       <button type="button" className="min-h-[44px] text-[13px] font-semibold text-[#1d4ed8]" onClick={() => setEditingIds((current) => [...current, item.id])}>
@@ -316,9 +316,10 @@ export function CreditImportPanel({
                     <input
                       className={fieldClass}
                       type="number"
-                      value={item.balance}
+                      value={numberOrBlank(item.balance)}
+                      placeholder="Not found"
                       aria-label={`Balance for ${item.lender}`}
-                      onChange={(event) => updateTradeline(item.id, { balance: Number(event.target.value) })}
+                      onChange={(event) => updateTradeline(item.id, { balance: event.target.value === '' ? null : Number(event.target.value) })}
                     />
                   </label>
                   <p className="text-[13px] font-semibold text-[#0f2d5c]">
@@ -330,10 +331,11 @@ export function CreditImportPanel({
                     <input
                       className={fieldClass}
                       type="number"
-                      value={item.monthlyPayment}
+                      value={numberOrBlank(item.monthlyPayment)}
+                      placeholder="Not found"
                       aria-label={`Payment for ${item.lender}`}
                       onChange={(event) =>
-                        updateTradeline(item.id, { monthlyPayment: Number(event.target.value), paymentEstimated: false })
+                        updateTradeline(item.id, { monthlyPayment: event.target.value === '' ? null : Number(event.target.value), paymentEstimated: false })
                       }
                     />
                     {item.paymentEstimated ? <span className="mt-1 block font-normal text-[#475569]">Estimated at 3% of the balance</span> : null}
@@ -436,7 +438,7 @@ export function CreditImportPanel({
                 {item.suggestedRating ? (
                   <div className="mt-3 rounded-[12px] border border-[#854d0e] bg-[#fffbeb] px-3 py-2 text-[13px] text-[#0f2d5c]">
                     <p>
-                      The rating was read as 11. For this installment account, confirm {item.suggestedRating.raw} if that is
+                      The rating was unclear. For this installment account, confirm {item.suggestedRating.raw} if that is
                       right. It has not been applied.
                     </p>
                     <button

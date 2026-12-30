@@ -36,9 +36,9 @@ export type CreditTradeline = {
   id: string
   lender: string
   type: CreditTradelineType
-  balance: number
+  balance: number | null
   creditLimit?: number
-  monthlyPayment: number
+  monthlyPayment: number | null
   paymentEstimated: boolean
   status: CreditTradelineStatus
   selectedByDefault: boolean
@@ -285,7 +285,7 @@ function normalizeType(value: unknown): CreditTradelineType {
   if (TRADELINE_TYPES.includes(text as CreditTradelineType)) {
     return text as CreditTradelineType
   }
-  if (/visa|mastercard|amex|credit.?card/.test(text)) {
+  if (/visa|mastercard|amex|credit.?card|revolving/.test(text)) {
     return 'credit_card'
   }
   if (/line.?of.?credit|loc|heloc/.test(text)) {
@@ -340,21 +340,26 @@ function isRevolving(type: CreditTradelineType): boolean {
 }
 
 function buildTradeline(raw: RawTradeline, index: number, warnings: string[]): CreditTradeline | null {
-  const lender = String(raw.lender ?? '').trim()
+  const lender = String(raw.lender ?? '').trim() || 'Not found'
   const balance = asNumber(raw.balance)
-  if (!lender || balance === null) {
+  if (lender === 'Not found' && balance === null) {
     warnings.push(`Tradeline ${index + 1} was skipped because the lender or balance could not be read.`)
     return null
   }
+  if (balance === null) {
+    warnings.push(`${lender} is shown for review, but the balance was not found.`)
+  }
 
-  const type = normalizeType(raw.type ?? lender)
+  const type = normalizeType(`${raw.type ?? ''} ${lender}`)
   const explicitPayment = raw.monthlyPayment === undefined || raw.monthlyPayment === null || raw.monthlyPayment === ''
     ? null
     : asNumber(raw.monthlyPayment)
-  const paymentEstimated = isRevolving(type) && explicitPayment === null
+  const paymentEstimated = isRevolving(type) && explicitPayment === null && balance !== null
   const monthlyPayment = paymentEstimated
     ? roundCents(Math.max(0, balance) * REVOLVING_PAYMENT_RATE)
-    : Math.max(0, explicitPayment ?? 0)
+    : explicitPayment === null
+      ? null
+      : Math.max(0, explicitPayment)
   const creditLimit = asNumber(raw.creditLimit) ?? undefined
   const highCredit = asNumber(raw.highCredit)
   const pastDueAmount = asNumber(raw.pastDueAmount)
@@ -370,12 +375,12 @@ function buildTradeline(raw: RawTradeline, index: number, warnings: string[]): C
     id: `${type}:${lender.toLowerCase()}:${index}`,
     lender,
     type,
-    balance: Math.max(0, balance),
+    balance: balance === null ? null : Math.max(0, balance),
     creditLimit: creditLimit === undefined ? undefined : Math.max(0, creditLimit),
     monthlyPayment,
     paymentEstimated,
     status,
-    selectedByDefault: type !== 'mortgage' && monthlyPayment > 0,
+    selectedByDefault: type !== 'mortgage' && (monthlyPayment ?? 0) > 0,
     highCredit: highCredit === null ? (creditLimit ?? null) : Math.max(0, highCredit),
     pastDueAmount: pastDueAmount === null ? null : Math.max(0, pastDueAmount),
     late30Count: late30Count === null ? null : Math.max(0, late30Count),
@@ -421,12 +426,12 @@ function summarizeTradelines(
   warnings: string[],
 ): ParsedCreditReport {
   const revolving = tradelines.filter((item) => isRevolving(item.type))
-  const totalRevolvingBalance = roundCents(revolving.reduce((sum, item) => sum + item.balance, 0))
+  const totalRevolvingBalance = roundCents(revolving.reduce((sum, item) => sum + (item.balance ?? 0), 0))
   const totalRevolvingLimit = roundCents(revolving.reduce((sum, item) => sum + (item.creditLimit ?? 0), 0))
   const revolvingUtilizationPct =
     totalRevolvingLimit > 0 ? roundCents((totalRevolvingBalance / totalRevolvingLimit) * 100) : 0
   const totalSelectedMonthlyDebt = roundCents(
-    tradelines.filter((item) => item.selectedByDefault).reduce((sum, item) => sum + item.monthlyPayment, 0),
+    tradelines.filter((item) => item.selectedByDefault).reduce((sum, item) => sum + (item.monthlyPayment ?? 0), 0),
   )
 
   return {
@@ -584,10 +589,10 @@ function parsePlainTextReport(rawText: string): ParsedCreditReport {
 
 function looksLikeDocumentReport(text: string): boolean {
   return (
-    /creditor\s*:/i.test(text) ||
+    /(?:creditor|lender|account(?:\s+name)?|account\s+type)\s*:/i.test(text) ||
     /\brating\s*(code)?\s*:/i.test(text) ||
     /\b[RIOM][0-9]\b/.test(text) ||
-    /creditor\s*[|\t]/i.test(text)
+    /(?:creditor|lender|account)\s*[|\t]/i.test(text)
   )
 }
 
@@ -603,13 +608,13 @@ function splitRow(line: string): string[] {
 
 function parseTabularReport(rawText: string): ParsedCreditReport | null {
   const lines = rawText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
-  const headerIndex = lines.findIndex((line) => /creditor/i.test(line) && splitRow(line).length >= 4)
+  const headerIndex = lines.findIndex((line) => /creditor|lender|account/i.test(line) && splitRow(line).length >= 4)
   if (headerIndex < 0) {
     return null
   }
   const headers = splitRow(lines[headerIndex]).map((cell) => cell.toLowerCase())
   const indexOf = (names: string[]) => headers.findIndex((header) => names.some((name) => header.includes(name)))
-  const creditorAt = indexOf(['creditor', 'lender'])
+  const creditorAt = indexOf(['creditor', 'lender', 'account'])
   const typeAt = indexOf(['type'])
   const limitAt = indexOf(['limit', 'high credit'])
   const balanceAt = indexOf(['balance'])
@@ -680,30 +685,221 @@ function suggestedRatingFor(item: CreditTradeline, rawText: string): CreditRatin
   if (!installment) {
     return null
   }
-  const block = rawText.split(/(?=creditor\s*:)/i).find((part) => part.toLowerCase().includes(item.lender.toLowerCase())) ?? rawText
-  const ratingField = block.match(/rating(?:\s*code)?\s*[:=]\s*([^\n|]+)/i)?.[1] ?? ''
+  const block = splitAccountBlocks(rawText).find((part) => part.toLowerCase().includes(item.lender.toLowerCase())) ?? rawText
+  const ratingField = readField(block, ['rating code', 'rating', 'payment rating']) ?? ''
   if (/\b11\b/.test(ratingField) || /\bI\s*1\b/i.test(ratingField)) {
     return { raw: 'I1', prefix: 'I', rating: 1 }
+  }
+  if (/\b12\b/.test(ratingField) || /\bI\s*2\b/i.test(ratingField)) {
+    return { raw: 'I2', prefix: 'I', rating: 2 }
   }
   return null
 }
 
-function fieldValue(block: string, labels: string[]): string | null {
+const FIELD_LABELS = [
+  'creditor name',
+  'account name',
+  'account type',
+  'credit limit',
+  'high credit',
+  'monthly payment',
+  'minimum payment',
+  'past-due amount',
+  'amount past due',
+  'past due',
+  '30 days late',
+  '60 days late',
+  '90 days late',
+  '30-day late',
+  '60-day late',
+  '90-day late',
+  'late 30',
+  'late 60',
+  'late 90',
+  '30 days',
+  '60 days',
+  '90 days',
+  'payment history',
+  'rating code',
+  'payment rating',
+  'credit score',
+  'report date',
+  'creditor',
+  'lender',
+  'account',
+  'balance',
+  'payment',
+  'limit',
+  'rating',
+  'status',
+  'history',
+  'type',
+]
+
+function escapeLabel(label: string): string {
+  return label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function readField(block: string, labels: string[]): string | null {
+  const stop = FIELD_LABELS.map(escapeLabel).join('|')
   for (const label of labels) {
-    const match = block.match(
-      new RegExp(
-        `${label}\\s*[:=]\\s*([^\\n]+?)(?=\\s+(?:creditor|lender|account type|type|credit limit|high credit|limit|balance|monthly payment|payment|past due|past-due amount|amount past due|30 days late|60 days late|90 days late|payment history|history|rating code|rating|status)\\s*[:=]|\\s*$)`,
-        'im',
-      ),
+    const pattern = new RegExp(
+      `(?:^|\\n|\\s)${escapeLabel(label)}\\s*[:=]\\s*([^\\n]*?)(?=\\s+(?:${stop})\\s*[:=]|\\n|$)`,
+      'i',
     )
-    if (match?.[1]) {
-      return match[1].trim()
+    const match = block.match(pattern)
+    const value = match?.[1]?.trim()
+    if (value) {
+      return value
+    }
+    const lines = block.split(/\r?\n/)
+    const index = lines.findIndex((line) => new RegExp(`^\\s*${escapeLabel(label)}\\s*[:=]?\\s*$`, 'i').test(line))
+    const next = index >= 0 ? lines[index + 1]?.trim() : ''
+    if (next && !FIELD_LABELS.some((item) => new RegExp(`^${escapeLabel(item)}\\b`, 'i').test(next))) {
+      return next
     }
   }
   return null
 }
 
+function isAccountHeading(line: string): boolean {
+  return /^(?:creditor(?:\s+name)?|lender|account\s+name)\s*[:-]/i.test(line) || /^account\s*[:-]\s*(?!type\b)/i.test(line)
+}
+
+function isBareCreditorLine(line: string): boolean {
+  if (!line || /[:\d$]/.test(line)) {
+    return false
+  }
+  if (/^(?:consumer|credit score|report|synthetic|equifax|transunion|account type|balance|rating)\b/i.test(line)) {
+    return false
+  }
+  return /^[A-Za-z][A-Za-z0-9 .,'&/-]{2,70}$/.test(line)
+}
+
+function blockHasAccountFields(lines: string[]): boolean {
+  return lines.some((line) => /(?:balance|credit limit|monthly payment|past due|rating|account type)\s*[:=]/i.test(line))
+}
+
+function splitAccountBlocks(rawText: string): string[] {
+  const lines = rawText.split(/\r?\n/)
+  const blocks: string[] = []
+  let current: string[] = []
+  const flush = () => {
+    if (current.length > 0 && blockHasAccountFields(current)) {
+      blocks.push(current.join('\n'))
+    }
+    current = []
+  }
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index]?.trim() ?? ''
+    if (!line) {
+      if (current.length > 0) {
+        current.push('')
+      }
+      continue
+    }
+    const upcoming = lines.slice(index + 1, index + 8).map((item) => item.trim())
+    const bareStart = isBareCreditorLine(line) && blockHasAccountFields(upcoming)
+    if (isAccountHeading(line) || bareStart) {
+      flush()
+      current = [line]
+      continue
+    }
+    if (current.length > 0) {
+      current.push(line)
+    }
+  }
+  flush()
+  return blocks
+}
+
+function moneyFrom(text: string | null): number | null {
+  if (!text) {
+    return null
+  }
+  return asNumber(text.replace(/[^0-9.,-]/g, ''))
+}
+
+function parseSpacedTable(rawText: string): RawTradeline[] {
+  const lines = rawText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+  const headerIndex = lines.findIndex((line) => {
+    const lower = line.toLowerCase()
+    return /(creditor|lender|account)/.test(lower) && /balance/.test(lower) && /\s{2,}|\|/.test(line)
+  })
+  if (headerIndex < 0) {
+    return []
+  }
+  const headers = lines[headerIndex].split(/\s{2,}|\|/).map((cell) => cell.trim().toLowerCase()).filter(Boolean)
+  if (headers.length < 3) {
+    return []
+  }
+  const indexOf = (names: string[]) => headers.findIndex((header) => names.some((name) => header.includes(name)))
+  const creditorAt = indexOf(['creditor', 'lender', 'account'])
+  const typeAt = indexOf(['type'])
+  const limitAt = indexOf(['limit', 'high credit'])
+  const balanceAt = indexOf(['balance'])
+  const paymentAt = indexOf(['payment'])
+  const pastDueAt = indexOf(['past due', 'past-due'])
+  const ratingAt = indexOf(['rating'])
+  if (creditorAt < 0 || balanceAt < 0) {
+    return []
+  }
+  const rows: RawTradeline[] = []
+  for (const line of lines.slice(headerIndex + 1)) {
+    const cells = line.split(/\s{2,}|\|/).map((cell) => cell.trim())
+    if (cells.length < 3) {
+      continue
+    }
+    const cell = (index: number) => (index >= 0 ? cells[index] ?? '' : '')
+    rows.push({
+      lender: cell(creditorAt),
+      type: cell(typeAt) || cell(creditorAt),
+      balance: cell(balanceAt),
+      creditLimit: cell(limitAt) || undefined,
+      monthlyPayment: cell(paymentAt) || undefined,
+      pastDueAmount: cell(pastDueAt) || undefined,
+      ratingCode: cell(ratingAt) || undefined,
+      status: cell(ratingAt) || cell(typeAt),
+    })
+  }
+  return rows
+}
+
+function tradelineFromBlock(block: string, index: number, warnings: string[]): CreditTradeline | null {
+  const heading = block.split(/\r?\n/).map((line) => line.trim()).find(Boolean) ?? ''
+  const labeledName = readField(block, ['creditor name', 'account name', 'creditor', 'lender', 'account'])
+  const lender = labeledName || (isBareCreditorLine(heading) ? heading : '')
+  const balanceText = readField(block, ['balance'])
+  const paymentText = readField(block, ['monthly payment', 'minimum payment', 'payment'])
+  const limitText = readField(block, ['credit limit', 'high credit', 'limit'])
+  const ratingText = readField(block, ['rating code', 'payment rating', 'rating'])
+  return buildTradeline(
+    {
+      lender,
+      type: readField(block, ['account type', 'type']) ?? lender,
+      balance: moneyFrom(balanceText),
+      creditLimit: moneyFrom(limitText) ?? undefined,
+      highCredit: readField(block, ['high credit']),
+      monthlyPayment: moneyFrom(paymentText) ?? undefined,
+      pastDueAmount: moneyFrom(readField(block, ['past due', 'past-due amount', 'amount past due'])),
+      late30Count: moneyFrom(readField(block, ['30 days late', 'late 30', '30-day late', '30 days'])),
+      late60Count: moneyFrom(readField(block, ['60 days late', 'late 60', '60-day late', '60 days'])),
+      late90Count: moneyFrom(readField(block, ['90 days late', 'late 90', '90-day late', '90 days'])),
+      paymentHistory: readField(block, ['payment history', 'history']),
+      ratingCode: ratingText,
+      status: readField(block, ['status']) ?? ratingText,
+    },
+    index,
+    warnings,
+  )
+}
+
 function parseDocumentReport(rawText: string): ParsedCreditReport {
+  rawText = rawText.replace(
+    /(?=(?:creditor(?:\s+name)?|lender|account\s+name)\s*:)|(?=account\s*:\s*(?!type\b))/gi,
+    '\n',
+  )
   const warnings: string[] = []
   const bureau = normalizeBureau(rawText)
   if (!bureau) {
@@ -715,40 +911,23 @@ function parseDocumentReport(rawText: string): ParsedCreditReport {
     warnings.push('A 3-digit credit score between 300 and 900 was not found.')
   }
   const dateMatch = rawText.match(/\b(20\d{2}-\d{2}-\d{2})\b/)
-  const blocks = rawText.split(/(?=creditor\s*:)/i).filter((block) => /creditor\s*:/i.test(block))
+  const tableRows = parseSpacedTable(rawText)
+  const blocks = tableRows.length > 0 ? [] : splitAccountBlocks(rawText)
   const tradelines: CreditTradeline[] = []
 
-  for (const block of blocks) {
-    const lender = fieldValue(block, ['creditor', 'lender'])
-    const balanceText = fieldValue(block, ['balance'])
-    const balance = balanceText ? asNumber(balanceText.replace(/[^0-9.,-]/g, '')) : null
-    if (!lender || balance === null) {
-      warnings.push('A tradeline was skipped because the creditor or balance could not be read.')
-      continue
+  if (tableRows.length > 0) {
+    for (const row of tableRows) {
+      const built = buildTradeline(row, tradelines.length, warnings)
+      if (built) {
+        tradelines.push(built)
+      }
     }
-    const paymentText = fieldValue(block, ['monthly payment', 'payment'])
-    const limitText = fieldValue(block, ['credit limit', 'limit', 'high credit'])
-    const built = buildTradeline(
-      {
-        lender,
-        type: fieldValue(block, ['account type', 'type']) ?? lender,
-        balance,
-        creditLimit: limitText ? asNumber(limitText.replace(/[^0-9.,-]/g, '')) ?? undefined : undefined,
-        highCredit: fieldValue(block, ['high credit']),
-        monthlyPayment: paymentText ? asNumber(paymentText.replace(/[^0-9.,-]/g, '')) ?? undefined : undefined,
-        pastDueAmount: fieldValue(block, ['past due', 'past-due amount', 'amount past due']),
-        late30Count: fieldValue(block, ['30 days late', 'late 30', '30-day late']),
-        late60Count: fieldValue(block, ['60 days late', 'late 60', '60-day late']),
-        late90Count: fieldValue(block, ['90 days late', 'late 90', '90-day late']),
-        paymentHistory: fieldValue(block, ['payment history', 'history']),
-        ratingCode: fieldValue(block, ['rating code', 'rating', 'payment rating']),
-        status: fieldValue(block, ['status']) ?? fieldValue(block, ['rating code', 'rating']),
-      },
-      tradelines.length,
-      warnings,
-    )
-    if (built) {
-      tradelines.push(built)
+  } else {
+    for (const block of blocks) {
+      const built = tradelineFromBlock(block, tradelines.length, warnings)
+      if (built) {
+        tradelines.push(built)
+      }
     }
   }
 
@@ -800,7 +979,10 @@ export function parseCreditReportInput(rawText: string): ParsedCreditReport {
     : tabular
       ? tabular
       : looksLikeDocumentReport(text)
-        ? parseDocumentReport(text)
+        ? (() => {
+            const documentReport = parseDocumentReport(text)
+            return documentReport.tradelines.length > 0 ? documentReport : parsePlainTextReport(text)
+          })()
         : parsePlainTextReport(text)
   if (!redacted.redacted) {
     return parsed
@@ -815,7 +997,7 @@ export function selectedTradelineMonthlyDebt(report: ParsedCreditReport, selecte
   return roundCents(
     report.tradelines
       .filter((item) => selectedTradelineIds.includes(item.id) && item.type !== 'mortgage')
-      .reduce((sum, item) => sum + item.monthlyPayment, 0),
+      .reduce((sum, item) => sum + (item.monthlyPayment ?? 0), 0),
   )
 }
 
@@ -856,7 +1038,7 @@ export function applyCreditReportToProfile(
       id: `credit:${item.type}:${item.lender.toLowerCase()}`,
       label: item.lender,
       kind: item.type === 'credit_card' || item.type === 'line_of_credit' ? 'revolving' : item.type === 'mortgage' ? 'mortgage' : 'installment',
-      monthlyPayment: item.monthlyPayment,
+      monthlyPayment: item.monthlyPayment ?? 0,
       balance: item.balance,
       countsInGds: false,
       includedInDebtService: item.type !== 'mortgage',

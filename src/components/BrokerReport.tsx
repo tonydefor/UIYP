@@ -188,6 +188,7 @@ export function BrokerReport({
           <h3 className="font-serif text-lg">Product terms and ratios</h3>
           <Row label="Contract rate" value={formatRate(report.stressTest.contractAnnualRate)} />
           <Row label="Qualifying rate" value={formatRate(report.stressTest.qualifyingAnnualRate)} />
+          <Row label="Loan amount" value={formatCad(report.equity.loanAmount)} />
           <Row label="Monthly payment" value={formatCadExact(report.stressTest.contractMonthlyPayment)} />
           <Row label="GDS" value={formatPercent(report.ratios.gdsPercent)} />
           <Row label="TDS" value={formatPercent(report.ratios.tdsPercent)} />

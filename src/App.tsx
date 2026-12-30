@@ -300,8 +300,7 @@ export default function App() {
       ) : null}
 
       <main className={`mx-auto space-y-6 px-5 py-6 sm:px-0 ${viewMode === 'borrower' ? '' : 'max-w-[1152px]'}`}>
-        {viewMode === 'borrower' ? (
-          <div className="no-print">
+        <div className="no-print" hidden={viewMode !== 'borrower'}>
             <BorrowerFlow
               input={input}
               report={report}
@@ -325,7 +324,7 @@ export default function App() {
               onResetConditions={resetConditions}
             />
           </div>
-        ) : (
+        {viewMode === 'underwriter' ? (
         <div className="no-print space-y-6">
         <UnderwriterOverview
           input={input}
@@ -394,7 +393,7 @@ export default function App() {
           </div>
         </div>
         </div>
-        )}
+        ) : null}
 
         {brokerReportOpen ? (
           <BrokerReport
