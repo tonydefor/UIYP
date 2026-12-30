@@ -57,13 +57,15 @@ export function DebtPayoutPanel({ input, report, onChange }: DebtPayoutPanelProp
                 </select>
               </label>
             ) : null}
-            {debt.balance === null && debt.paidOut ? (
+            {debt.paidOut ? (
               <label className="mt-2 block text-sm">
                 Balance to pay out
                 <input
                   className="mt-1 w-full rounded-md border border-blue-100 px-3 py-2"
                   type="number"
                   min={0}
+                  value={debt.balance ?? ''}
+                  placeholder="Enter the balance"
                   onChange={(event) => {
                     const balance = event.target.value === '' ? null : Number(event.target.value)
                     onChange(
@@ -74,6 +76,9 @@ export function DebtPayoutPanel({ input, report, onChange }: DebtPayoutPanelProp
                     )
                   }}
                 />
+                {debt.balance === null ? (
+                  <span className="mt-1 block text-sm text-slate-600">Enter the balance so the payout total can be calculated.</span>
+                ) : null}
               </label>
             ) : null}
           </li>

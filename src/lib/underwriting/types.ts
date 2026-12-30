@@ -98,6 +98,8 @@ export type UnsecuredLoanRequest = {
   termMonths: number
   /** Annual contract rate as a decimal, entered in the UI as a percent. */
   contractRate: number
+  /** Omitted or unsecured keeps the existing personal-loan estimate. */
+  security?: 'unsecured' | 'secured'
 }
 
 export type StudentLocRequest = {

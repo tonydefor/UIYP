@@ -5,6 +5,7 @@ import {
   applyCreditReportToProfile,
   markLowConfidence,
   parseCreditReportInput,
+  parseRatingCode,
   ratingCodeMeaning,
   redactSin,
 } from '../lib/underwriting/creditReport'
@@ -18,16 +19,34 @@ type CreditImportPanelProps = {
   compact?: boolean
 }
 
-function moneyOrUnknown(value: number | null | undefined): string {
-  return value === null || value === undefined ? 'Unknown' : formatCadExact(value)
-}
-
 function utilization(item: CreditTradeline): string {
   const limit = item.creditLimit ?? item.highCredit
   if (limit === null || limit === undefined || limit <= 0) {
-    return 'Unknown'
+    return 'Not found'
   }
   return formatPercent((item.balance / limit) * 100)
+}
+
+function isDelinquent(item: CreditTradeline): boolean {
+  return (
+    (item.pastDueAmount ?? 0) > 0 ||
+    (item.late30Count ?? 0) > 0 ||
+    (item.late60Count ?? 0) > 0 ||
+    (item.late90Count ?? 0) > 0 ||
+    item.status === 'collection' ||
+    item.status === 'late_30' ||
+    item.status === 'late_60' ||
+    item.status === 'late_90_plus' ||
+    (item.ratingCode.rating ?? 0) >= 2
+  )
+}
+
+function numberOrBlank(value: number | null | undefined): string {
+  return value === null || value === undefined ? '' : String(value)
+}
+
+function parseRatingFromInput(value: string) {
+  return value.trim() ? parseRatingCode(value) : { raw: null, prefix: null, rating: null }
 }
 
 export function CreditImportPanel({ input, onApply, compact = false }: CreditImportPanelProps) {
@@ -50,7 +69,7 @@ export function CreditImportPanel({ input, onApply, compact = false }: CreditImp
   function loadText(text: string, nextLabel: string, usedOcr: boolean) {
     const redacted = redactSin(text)
     const parsed = parseCreditReportInput(redacted.text)
-    const next = usedOcr ? markLowConfidence(parsed) : parsed
+    const next = usedOcr ? markLowConfidence(parsed, redacted.text) : parsed
     setReport(next)
     setPreview(redacted.text)
     setLabel(nextLabel)
@@ -106,10 +125,19 @@ export function CreditImportPanel({ input, onApply, compact = false }: CreditImp
           ))}
         </div>
       ) : null}
-      <label className="mt-4 block text-sm font-medium text-blue-950">
-        Choose a credit file
+      <label
+        className="mt-4 flex cursor-pointer flex-col items-center rounded-2xl border border-dashed border-blue-300 bg-blue-50/60 px-4 py-6 text-center"
+        onDragOver={(event) => event.preventDefault()}
+        onDrop={(event) => {
+          event.preventDefault()
+          const file = event.dataTransfer.files[0]
+          if (file) void onFile(file)
+        }}
+      >
+        <span className="text-base font-semibold text-blue-950">Drop a credit file here</span>
+        <span className="mt-1 text-sm text-slate-600">PDF, Word, photo, JSON, or text. It stays in this browser.</span>
         <input
-          className="mt-2 block w-full text-sm"
+          className="mt-3 block w-full max-w-xs text-sm"
           type="file"
           accept=".pdf,.docx,.doc,.png,.jpg,.jpeg,.webp,.heic,.json,.txt,application/pdf,image/*"
           onChange={(event) => {
@@ -118,9 +146,9 @@ export function CreditImportPanel({ input, onApply, compact = false }: CreditImp
           }}
         />
       </label>
-      {busy ? <p className="mt-3 text-sm text-blue-800">Reading the file in this browser…</p> : null}
-      {status ? <p className="mt-3 text-sm text-slate-600">{status}</p> : null}
-      {error ? <p className="mt-3 text-sm text-rose-800">{error}</p> : null}
+      {busy ? <p className="mt-3 text-sm font-medium text-blue-800">Reading the file in this browser…</p> : null}
+      {status ? <p className="mt-3 rounded-xl bg-blue-50 px-3 py-2 text-sm text-blue-950">{status}</p> : null}
+      {error ? <p className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-900">{error}</p> : null}
 
       {report ? (
         <div className="mt-4 space-y-3" data-testid="credit-import-review">
@@ -133,135 +161,179 @@ export function CreditImportPanel({ input, onApply, compact = false }: CreditImp
               {warning}
             </p>
           ))}
-          <div className="hidden overflow-x-auto md:block">
-            <table className="min-w-full text-left text-sm">
-              <thead>
-                <tr className="text-xs uppercase tracking-wide text-slate-500">
-                  <th className="px-2 py-2">Use</th>
-                  <th className="px-2 py-2">Creditor</th>
-                  <th className="px-2 py-2">Limit</th>
-                  <th className="px-2 py-2">Balance</th>
-                  <th className="px-2 py-2">Used</th>
-                  <th className="px-2 py-2">Past due</th>
-                  <th className="px-2 py-2">Rating</th>
-                  <th className="px-2 py-2">Payment</th>
-                </tr>
-              </thead>
-              <tbody>
-                {report.tradelines.map((item) => (
-                  <tr key={item.id} className="border-t border-blue-50 align-top">
-                    <td className="px-2 py-2">
-                      <input
-                        type="checkbox"
-                        checked={selectedIds.includes(item.id)}
-                        aria-label={`Include ${item.lender}`}
-                        onChange={() =>
-                          setSelectedIds((current) =>
-                            current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id],
-                          )
-                        }
-                      />
-                    </td>
-                    <td className="px-2 py-2">
-                      <input
-                        className="w-36 rounded border border-blue-100 px-2 py-1"
-                        value={item.lender}
-                        aria-label={`Creditor ${item.lender}`}
-                        onChange={(event) => updateTradeline(item.id, { lender: event.target.value })}
-                      />
-                      <p className="mt-1 text-xs text-slate-500">{item.type.replaceAll('_', ' ')}</p>
-                    </td>
-                    <td className="px-2 py-2">
-                      <input
-                        className="w-24 rounded border border-blue-100 px-2 py-1"
-                        type="number"
-                        value={item.creditLimit ?? ''}
-                        placeholder="Unknown"
-                        aria-label={`Limit for ${item.lender}`}
-                        onChange={(event) =>
-                          updateTradeline(item.id, {
-                            creditLimit: event.target.value === '' ? undefined : Number(event.target.value),
-                          })
-                        }
-                      />
-                    </td>
-                    <td className="px-2 py-2">
-                      <input
-                        className="w-24 rounded border border-blue-100 px-2 py-1"
-                        type="number"
-                        value={item.balance}
-                        aria-label={`Balance for ${item.lender}`}
-                        onChange={(event) => updateTradeline(item.id, { balance: Number(event.target.value) })}
-                      />
-                    </td>
-                    <td className="tabular px-2 py-2">{utilization(item)}</td>
-                    <td className="px-2 py-2">{moneyOrUnknown(item.pastDueAmount)}</td>
-                    <td className="px-2 py-2">
-                      <p className="font-medium">{item.ratingCode.raw ?? 'Unknown'}</p>
-                      <p className="text-xs text-slate-500">{ratingCodeMeaning(item.ratingCode)}</p>
-                      {item.lowConfidenceFields.length > 0 ? (
-                        <p className="text-xs text-blue-800">Check OCR</p>
-                      ) : null}
-                    </td>
-                    <td className="px-2 py-2">
-                      <input
-                        className="w-24 rounded border border-blue-100 px-2 py-1"
-                        type="number"
-                        value={item.monthlyPayment}
-                        aria-label={`Payment for ${item.lender}`}
-                        onChange={(event) =>
-                          updateTradeline(item.id, {
-                            monthlyPayment: Number(event.target.value),
-                            paymentEstimated: false,
-                          })
-                        }
-                      />
-                      {item.paymentEstimated ? <p className="text-xs text-slate-500">Estimated 3%</p> : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="space-y-3 md:hidden">
+          <div className="space-y-3">
             {report.tradelines.map((item) => (
-              <article key={item.id} className="rounded-xl border border-blue-100 p-3">
-                <label className="flex items-center gap-2 text-sm font-medium">
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.includes(item.id)}
-                    onChange={() =>
-                      setSelectedIds((current) =>
-                        current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id],
-                      )
-                    }
-                  />
-                  {item.lender}
-                </label>
-                <dl className="mt-2 grid grid-cols-2 gap-2 text-sm">
-                  <div>
-                    <dt className="text-xs text-slate-500">Limit</dt>
-                    <dd>{moneyOrUnknown(item.creditLimit ?? item.highCredit)}</dd>
+              <article key={item.id} className="rounded-2xl border border-blue-100 p-4" data-testid="credit-account-card">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <label className="flex items-center gap-2 text-sm font-semibold text-blue-950">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.includes(item.id)}
+                      aria-label={`Include ${item.lender}`}
+                      onChange={() =>
+                        setSelectedIds((current) =>
+                          current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id],
+                        )
+                      }
+                    />
+                    <input
+                      className="rounded-md border border-blue-100 px-2 py-1"
+                      value={item.lender}
+                      aria-label={`Creditor ${item.lender}`}
+                      onChange={(event) => updateTradeline(item.id, { lender: event.target.value })}
+                    />
+                  </label>
+                  {isDelinquent(item) ? (
+                    <p className="rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-sm font-medium text-rose-900">
+                      <span aria-hidden="true">!</span> Late or past due
+                    </p>
+                  ) : (
+                    <p className="text-sm text-slate-600">No late payment found</p>
+                  )}
+                </div>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <label className="text-sm">
+                    Credit limit
+                    <input
+                      className="mt-1 w-full rounded-md border border-blue-100 px-2 py-1"
+                      type="number"
+                      value={numberOrBlank(item.creditLimit ?? item.highCredit)}
+                      placeholder="Not found"
+                      aria-label={`Limit for ${item.lender}`}
+                      onChange={(event) =>
+                        updateTradeline(item.id, {
+                          creditLimit: event.target.value === '' ? undefined : Number(event.target.value),
+                          highCredit: event.target.value === '' ? null : Number(event.target.value),
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="text-sm">
+                    Balance
+                    <input
+                      className="mt-1 w-full rounded-md border border-blue-100 px-2 py-1"
+                      type="number"
+                      value={item.balance}
+                      aria-label={`Balance for ${item.lender}`}
+                      onChange={(event) => updateTradeline(item.id, { balance: Number(event.target.value) })}
+                    />
+                  </label>
+                  <p className="text-sm">
+                    Utilization
+                    <span className="mt-1 block font-medium text-blue-950">{utilization(item)}</span>
+                  </p>
+                  <label className="text-sm">
+                    Monthly payment
+                    <input
+                      className="mt-1 w-full rounded-md border border-blue-100 px-2 py-1"
+                      type="number"
+                      value={item.monthlyPayment}
+                      aria-label={`Payment for ${item.lender}`}
+                      onChange={(event) =>
+                        updateTradeline(item.id, { monthlyPayment: Number(event.target.value), paymentEstimated: false })
+                      }
+                    />
+                    {item.paymentEstimated ? <span className="text-xs text-slate-500">Estimated at 3% of the balance</span> : null}
+                  </label>
+                  <label className="text-sm">
+                    Past due
+                    <input
+                      className="mt-1 w-full rounded-md border border-blue-100 px-2 py-1"
+                      type="number"
+                      value={numberOrBlank(item.pastDueAmount)}
+                      placeholder="Not found"
+                      aria-label={`Past due for ${item.lender}`}
+                      onChange={(event) =>
+                        updateTradeline(item.id, { pastDueAmount: event.target.value === '' ? null : Number(event.target.value) })
+                      }
+                    />
+                  </label>
+                  <label className="text-sm">
+                    30 days late
+                    <input
+                      className="mt-1 w-full rounded-md border border-blue-100 px-2 py-1"
+                      type="number"
+                      value={numberOrBlank(item.late30Count)}
+                      placeholder="Not found"
+                      aria-label={`30 days late for ${item.lender}`}
+                      onChange={(event) =>
+                        updateTradeline(item.id, { late30Count: event.target.value === '' ? null : Number(event.target.value) })
+                      }
+                    />
+                  </label>
+                  <label className="text-sm">
+                    60 days late
+                    <input
+                      className="mt-1 w-full rounded-md border border-blue-100 px-2 py-1"
+                      type="number"
+                      value={numberOrBlank(item.late60Count)}
+                      placeholder="Not found"
+                      aria-label={`60 days late for ${item.lender}`}
+                      onChange={(event) =>
+                        updateTradeline(item.id, { late60Count: event.target.value === '' ? null : Number(event.target.value) })
+                      }
+                    />
+                  </label>
+                  <label className="text-sm">
+                    90 days late
+                    <input
+                      className="mt-1 w-full rounded-md border border-blue-100 px-2 py-1"
+                      type="number"
+                      value={numberOrBlank(item.late90Count)}
+                      placeholder="Not found"
+                      aria-label={`90 days late for ${item.lender}`}
+                      onChange={(event) =>
+                        updateTradeline(item.id, { late90Count: event.target.value === '' ? null : Number(event.target.value) })
+                      }
+                    />
+                  </label>
+                  <label className="text-sm sm:col-span-2">
+                    Payment history
+                    <input
+                      className="mt-1 w-full rounded-md border border-blue-100 px-2 py-1"
+                      value={item.paymentHistory ?? ''}
+                      placeholder="Not found"
+                      aria-label={`Payment history for ${item.lender}`}
+                      onChange={(event) =>
+                        updateTradeline(item.id, { paymentHistory: event.target.value.trim() ? event.target.value : null })
+                      }
+                    />
+                  </label>
+                  <label className="text-sm">
+                    Rating code
+                    <input
+                      className="mt-1 w-full rounded-md border border-blue-100 px-2 py-1"
+                      value={item.ratingCode.raw ?? ''}
+                      placeholder="Not found"
+                      aria-label={`Rating for ${item.lender}`}
+                      onChange={(event) =>
+                        updateTradeline(item.id, {
+                          ratingCode: parseRatingFromInput(event.target.value),
+                          suggestedRating: null,
+                        })
+                      }
+                    />
+                    <span className="mt-1 block text-xs text-slate-600">{ratingCodeMeaning(item.ratingCode)}</span>
+                  </label>
+                </div>
+                {item.suggestedRating ? (
+                  <div className="mt-3 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-950">
+                    <p>
+                      The rating was read as 11. For this installment account, confirm {item.suggestedRating.raw} if that is
+                      right. It has not been applied.
+                    </p>
+                    <button
+                      type="button"
+                      className="mt-2 rounded-full bg-blue-600 px-3 py-1.5 text-sm font-semibold text-white"
+                      onClick={() =>
+                        updateTradeline(item.id, { ratingCode: item.suggestedRating!, suggestedRating: null })
+                      }
+                    >
+                      Confirm {item.suggestedRating.raw}
+                    </button>
                   </div>
-                  <div>
-                    <dt className="text-xs text-slate-500">Balance</dt>
-                    <dd>{formatCadExact(item.balance)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-slate-500">Used</dt>
-                    <dd>{utilization(item)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-slate-500">Past due</dt>
-                    <dd>{moneyOrUnknown(item.pastDueAmount)}</dd>
-                  </div>
-                  <div className="col-span-2">
-                    <dt className="text-xs text-slate-500">Rating</dt>
-                    <dd>
-                      {item.ratingCode.raw ?? 'Unknown'} · {ratingCodeMeaning(item.ratingCode)}
-                    </dd>
-                  </div>
-                </dl>
+                ) : null}
+                {item.lowConfidenceFields.length > 0 ? <p className="mt-2 text-xs text-blue-800">Check these OCR fields before applying.</p> : null}
               </article>
             ))}
           </div>

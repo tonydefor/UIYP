@@ -12,6 +12,8 @@
     "typecheck": "tsc -b --pretty false"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-sans": "^6.0.2",
+    "@fontsource/ibm-plex-serif": "^6.0.2",
     "mammoth": "^1.13.1",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",

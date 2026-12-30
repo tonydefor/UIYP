@@ -69,7 +69,7 @@ describe('borrower and underwriter views', () => {
   it('loads the borrower input dashboard without underwriting chrome', () => {
     const dashboard = container.querySelector('[data-testid="borrower-input"]')
     expect(dashboard?.textContent).toContain("Let's check your estimate")
-    expect(dashboard?.textContent).toContain('See my result')
+    expect(dashboard?.textContent).toContain('Next')
     expect(dashboard?.textContent).toContain('Home Mortgage')
     expect(container.textContent).not.toContain('Lender Options')
     expect(container.textContent).not.toContain('Test What-Ifs')
@@ -81,6 +81,15 @@ describe('borrower and underwriter views', () => {
   })
 
   it('shows a plain result dashboard after See my result', () => {
+    act(() => {
+      buttonByText(container, 'Next').click()
+    })
+    act(() => {
+      buttonByText(container, 'Next').click()
+    })
+    act(() => {
+      buttonByText(container, 'Next').click()
+    })
     act(() => {
       buttonByText(container, 'See my result').click()
     })
@@ -101,6 +110,12 @@ describe('borrower and underwriter views', () => {
   })
 
   it('opens the underwriter workspace with synced numbers and returns to borrower mode', () => {
+    act(() => {
+      buttonByText(container, 'Next').click()
+    })
+    act(() => {
+      buttonByText(container, 'Next').click()
+    })
     const income = container.querySelector('#borrower-income')
     expect(income).toBeInstanceOf(HTMLInputElement)
     act(() => {
@@ -127,6 +142,12 @@ describe('borrower and underwriter views', () => {
 
     expect(container.textContent).toContain("Let's check your estimate")
     expect(container.textContent).not.toContain('Lender Options')
+    act(() => {
+      buttonByText(container, 'Next').click()
+    })
+    act(() => {
+      buttonByText(container, 'Next').click()
+    })
     const borrowerIncome = container.querySelector('#borrower-income')
     expect((borrowerIncome as HTMLInputElement).value).toBe('151000')
   })

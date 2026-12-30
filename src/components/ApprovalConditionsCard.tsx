@@ -19,6 +19,7 @@ type ApprovalConditionsCardProps = {
   onToggle: (id: string) => void
   onCheckAll: () => void
   onReset: () => void
+  compact?: boolean
 }
 
 export function ApprovalConditionsCard({
@@ -28,6 +29,7 @@ export function ApprovalConditionsCard({
   onToggle,
   onCheckAll,
   onReset,
+  compact = false,
 }: ApprovalConditionsCardProps) {
   const checked = new Set(checkedIds)
   const checkedCount = conditions.filter((item) => checked.has(item.id)).length
@@ -66,6 +68,44 @@ export function ApprovalConditionsCard({
         </button>
       </div>
 
+      {compact ? (
+        <div className="mt-4 space-y-4">
+          {Object.entries(
+            conditions.reduce<Record<string, ApprovalCondition[]>>((groups, item) => {
+              const key = CATEGORY_PLAIN[item.category]
+              groups[key] = [...(groups[key] ?? []), item]
+              return groups
+            }, {}),
+          ).map(([category, items]) => (
+            <section key={category}>
+              <h3 className="text-sm font-semibold text-blue-950">{category}</h3>
+              <ul className="mt-2 space-y-2">
+                {items.map((item) => {
+                  const inputId = `${idPrefix}-${item.id}`
+                  return (
+                    <li key={item.id} className="rounded-lg border border-line bg-white p-3">
+                      <label htmlFor={inputId} className="flex cursor-pointer items-start gap-3">
+                        <input
+                          id={inputId}
+                          className="mt-1 accent-forest"
+                          type="checkbox"
+                          checked={checked.has(item.id)}
+                          onChange={() => onToggle(item.id)}
+                        />
+                        <span className="font-medium text-blue-950">{item.title}</span>
+                      </label>
+                      <details className="mt-2 pl-7">
+                        <summary className="cursor-pointer text-sm text-blue-800">Details</summary>
+                        <p className="mt-1 text-sm leading-5 text-slate-600">{item.detail}</p>
+                      </details>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
+      ) : (
       <ul className="mt-4 space-y-2">
         {conditions.map((item) => {
           const inputId = `${idPrefix}-${item.id}`
@@ -103,6 +143,7 @@ export function ApprovalConditionsCard({
           )
         })}
       </ul>
+      )}
     </section>
   )
 }

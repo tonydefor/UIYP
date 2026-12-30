@@ -49,6 +49,8 @@ export type CreditTradeline = {
   late90Count: number | null
   paymentHistory: string | null
   ratingCode: CreditRatingCode
+  /** OCR suggestion only. Not applied until the reviewer confirms it. */
+  suggestedRating: CreditRatingCode | null
   lowConfidenceFields: string[]
 }
 
@@ -93,7 +95,7 @@ type RawTradeline = {
 const EMPTY_RATING: CreditRatingCode = { raw: null, prefix: null, rating: null }
 
 export function redactSin(text: string): { text: string; redacted: boolean } {
-  const pattern = /\b\d{3}[-\s]?\d{3}[-\s]?\d{3}\b/g
+  const pattern = /\b(?:SIN\s*[:#]?\s*)?\d{3}[-\s]\d{3}[-\s]\d{3}\b|\bSIN\s*[:#]?\s*\d{9}\b/gi
   const redacted = pattern.test(text)
   pattern.lastIndex = 0
   return {
@@ -301,6 +303,9 @@ function normalizeType(value: unknown): CreditTradelineType {
   if (/mortgage/.test(text)) {
     return 'mortgage'
   }
+  if (/collection/.test(text)) {
+    return 'other'
+  }
   return 'other'
 }
 
@@ -378,6 +383,7 @@ function buildTradeline(raw: RawTradeline, index: number, warnings: string[]): C
     late90Count: late90Count === null ? null : Math.max(0, late90Count),
     paymentHistory,
     ratingCode,
+    suggestedRating: null,
     lowConfidenceFields,
   }
 }
@@ -577,7 +583,109 @@ function parsePlainTextReport(rawText: string): ParsedCreditReport {
 }
 
 function looksLikeDocumentReport(text: string): boolean {
-  return /creditor\s*:/i.test(text) || /\brating\s*(code)?\s*:/i.test(text) || /\b[RIOM][0-9]\b/.test(text)
+  return (
+    /creditor\s*:/i.test(text) ||
+    /\brating\s*(code)?\s*:/i.test(text) ||
+    /\b[RIOM][0-9]\b/.test(text) ||
+    /creditor\s*[|\t]/i.test(text)
+  )
+}
+
+function splitRow(line: string): string[] {
+  if (line.includes('|')) {
+    return line.split('|').map((cell) => cell.trim())
+  }
+  if (line.includes('\t')) {
+    return line.split('\t').map((cell) => cell.trim())
+  }
+  return []
+}
+
+function parseTabularReport(rawText: string): ParsedCreditReport | null {
+  const lines = rawText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+  const headerIndex = lines.findIndex((line) => /creditor/i.test(line) && splitRow(line).length >= 4)
+  if (headerIndex < 0) {
+    return null
+  }
+  const headers = splitRow(lines[headerIndex]).map((cell) => cell.toLowerCase())
+  const indexOf = (names: string[]) => headers.findIndex((header) => names.some((name) => header.includes(name)))
+  const creditorAt = indexOf(['creditor', 'lender'])
+  const typeAt = indexOf(['type'])
+  const limitAt = indexOf(['limit', 'high credit'])
+  const balanceAt = indexOf(['balance'])
+  const paymentAt = indexOf(['payment'])
+  const pastDueAt = indexOf(['past due', 'past-due'])
+  const late30At = indexOf(['30'])
+  const late60At = indexOf(['60'])
+  const late90At = indexOf(['90'])
+  const historyAt = indexOf(['history'])
+  const ratingAt = indexOf(['rating'])
+  if (creditorAt < 0 || balanceAt < 0) {
+    return null
+  }
+
+  const warnings: string[] = []
+  const tradelines: CreditTradeline[] = []
+  for (const line of lines.slice(headerIndex + 1)) {
+    const cells = splitRow(line)
+    if (cells.length < 3) {
+      continue
+    }
+    const cell = (index: number) => (index >= 0 ? cells[index] ?? '' : '')
+    const limitText = cell(limitAt)
+    const built = buildTradeline(
+      {
+        lender: cell(creditorAt),
+        type: cell(typeAt) || cell(creditorAt),
+        balance: cell(balanceAt),
+        creditLimit: limitText ? limitText : undefined,
+        monthlyPayment: cell(paymentAt) || undefined,
+        pastDueAmount: cell(pastDueAt) || undefined,
+        late30Count: cell(late30At) || undefined,
+        late60Count: cell(late60At) || undefined,
+        late90Count: cell(late90At) || undefined,
+        paymentHistory: cell(historyAt) || undefined,
+        ratingCode: cell(ratingAt) || undefined,
+        status: cell(ratingAt) || cell(typeAt),
+      },
+      tradelines.length,
+      warnings,
+    )
+    if (built) {
+      tradelines.push(built)
+    }
+  }
+  if (tradelines.length === 0) {
+    return null
+  }
+  const bureau = normalizeBureau(rawText)
+  const scoreMatch = rawText.match(/(?:credit\s*)?score\s*[:=]?\s*(\d{3})/i)
+  const creditScore = scoreMatch ? Number(scoreMatch[1]) : 0
+  const dateMatch = rawText.match(/\b(20\d{2}-\d{2}-\d{2})\b/)
+  return summarizeTradelines(
+    bureau ?? 'equifax_ca',
+    dateMatch?.[1] ?? '',
+    creditScore >= 300 && creditScore <= 900 ? creditScore : 0,
+    tradelines,
+    rawText,
+    warnings,
+  )
+}
+
+function suggestedRatingFor(item: CreditTradeline, rawText: string): CreditRatingCode | null {
+  if (item.ratingCode.raw) {
+    return null
+  }
+  const installment = item.type === 'auto_loan' || item.type === 'personal_loan' || item.type === 'student_loan'
+  if (!installment) {
+    return null
+  }
+  const block = rawText.split(/(?=creditor\s*:)/i).find((part) => part.toLowerCase().includes(item.lender.toLowerCase())) ?? rawText
+  const ratingField = block.match(/rating(?:\s*code)?\s*[:=]\s*([^\n|]+)/i)?.[1] ?? ''
+  if (/\b11\b/.test(ratingField) || /\bI\s*1\b/i.test(ratingField)) {
+    return { raw: 'I1', prefix: 'I', rating: 1 }
+  }
+  return null
 }
 
 function fieldValue(block: string, labels: string[]): string | null {
@@ -658,11 +766,12 @@ function parseDocumentReport(rawText: string): ParsedCreditReport {
   )
 }
 
-export function markLowConfidence(report: ParsedCreditReport): ParsedCreditReport {
+export function markLowConfidence(report: ParsedCreditReport, rawText = ''): ParsedCreditReport {
   return {
     ...report,
     tradelines: report.tradelines.map((item) => ({
       ...item,
+      suggestedRating: suggestedRatingFor(item, rawText),
       lowConfidenceFields: [
         'balance',
         'creditLimit',
@@ -670,6 +779,9 @@ export function markLowConfidence(report: ParsedCreditReport): ParsedCreditRepor
         'pastDueAmount',
         'ratingCode',
         'paymentHistory',
+        'late30Count',
+        'late60Count',
+        'late90Count',
       ],
     })),
     warnings: [...report.warnings, 'This file was read with local OCR, so amounts and rating codes may need a check.'],
@@ -682,11 +794,14 @@ export function parseCreditReportInput(rawText: string): ParsedCreditReport {
   if (!text) {
     return emptyReport(['Paste or upload a credit report before parsing.'])
   }
+  const tabular = text.startsWith('{') ? null : parseTabularReport(text)
   const parsed = text.startsWith('{')
     ? parseJsonReport(text)
-    : looksLikeDocumentReport(text)
-      ? parseDocumentReport(text)
-      : parsePlainTextReport(text)
+    : tabular
+      ? tabular
+      : looksLikeDocumentReport(text)
+        ? parseDocumentReport(text)
+        : parsePlainTextReport(text)
   if (!redacted.redacted) {
     return parsed
   }

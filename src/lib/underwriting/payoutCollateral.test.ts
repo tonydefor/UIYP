@@ -3,6 +3,7 @@ import { SAMPLE_PRESETS } from './presets'
 import { buildUnderwritingReport } from './report'
 import {
   applyCreditReportToProfile,
+  markLowConfidence,
   parseCreditReportInput,
   parseRatingCode,
   ratingCodeMeaning,
@@ -72,6 +73,33 @@ describe('credit document parsing', () => {
     expect(report.tradelines.find((item) => item.lender === 'Lakeshore Auto')?.ratingCode.raw).toBe('I1')
   })
 
+  it('reads a tabular credit layout and suggests an OCR installment rating without applying it', () => {
+    const tabular = parseCreditReportInput(
+      [
+        'Equifax Canada',
+        'Credit score: 640',
+        'Creditor | Type | Limit | Balance | Payment | Past due | 30 | 60 | 90 | History | Rating',
+        'Harbour Card | credit card |  | 2400 | 72 | 180 | 2 | 1 | 0 | 111321000 | R3',
+        'Lakeshore Auto | auto loan | 18000 | 9000 | 310 | 0 | 0 | 0 | 0 | 111111111 | I1',
+      ].join('\n'),
+    )
+    const card = tabular.tradelines.find((item) => item.lender === 'Harbour Card')
+    expect(card?.creditLimit).toBeUndefined()
+    expect(card?.pastDueAmount).toBe(180)
+    expect(card?.late30Count).toBe(2)
+    expect(card?.ratingCode.raw).toBe('R3')
+    expect(card?.paymentHistory).toBe('111321000')
+
+    const ocr = markLowConfidence(
+      parseCreditReportInput(
+        ['Creditor: Lakeshore Auto', 'Account type: auto loan', 'Balance: 9000', 'Rating code: 11'].join('\n'),
+      ),
+      ['Creditor: Lakeshore Auto', 'Account type: auto loan', 'Balance: 9000', 'Rating code: 11'].join('\n'),
+    )
+    expect(ocr.tradelines[0]?.ratingCode.raw).toBeNull()
+    expect(ocr.tradelines[0]?.suggestedRating?.raw).toBe('I1')
+  })
+
   it('reads a document layout even when the extracted text is one line', () => {
     const report = parseCreditReportInput(documentReport.replaceAll('\n', ' '))
     expect(report.tradelines.find((item) => item.lender === 'Northwind Visa')?.balance).toBe(2000)
@@ -95,6 +123,7 @@ describe('credit document parsing', () => {
     expect(parseRatingCode('M4').prefix).toBe('M')
     expect(parseRatingCode('no rating').raw).toBeNull()
     const redacted = redactSin('Borrower SIN 123 456 789 and card')
+    expect(redactSin('Payment history 111321000').redacted).toBe(false)
     expect(redacted.redacted).toBe(true)
     expect(redacted.text).not.toContain('123')
     expect(redacted.text).toContain('[SIN redacted]')

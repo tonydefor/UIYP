@@ -7,12 +7,16 @@ export function productUsesCollateral(input: UnderwritingInput): boolean {
     product.product === 'mortgage' ||
     product.product === 'heloc' ||
     product.product === 'vehicle_loan' ||
-    (product.product === 'line_of_credit' && product.security === 'secured')
+    (product.product === 'line_of_credit' && product.security === 'secured') ||
+    (product.product === 'unsecured_loan' && product.security === 'secured')
   )
 }
 
 function primaryAsset(input: UnderwritingInput): CollateralAsset | null {
   const product = input.product
+  if (product.product === 'unsecured_loan') {
+    return null
+  }
   if (product.product === 'vehicle_loan') {
     return {
       id: 'collateral:vehicle',

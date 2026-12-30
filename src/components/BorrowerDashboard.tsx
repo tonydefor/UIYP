@@ -27,6 +27,7 @@ import { CollateralPanel } from './CollateralPanel'
 import { CreditImportPanel } from './CreditImportPanel'
 import { DebtPayoutPanel } from './DebtPayoutPanel'
 import { NumberField, SelectField } from './fields'
+import { useState } from 'react'
 import { useGlossary } from './glossary-context'
 import { LenderBadgeRow } from './LenderBadges'
 import { PersonalDetails } from './PersonalDetails'
@@ -126,6 +127,9 @@ function BorrowerInput({
   const { borrower, property, product } = input
   const creditLabel = borrowerCreditLabel(borrower.creditScore)
   const realEstate = !isNonRealEstateProduct(product)
+  const [step, setStep] = useState(0)
+  const [samplesOpen, setSamplesOpen] = useState(false)
+  const steps = ['Product', 'Loan', 'Income and debts', 'Credit report']
 
   function updateBorrower(patch: Partial<typeof borrower>) {
     onChange({ ...input, borrower: { ...borrower, ...patch } })
@@ -151,24 +155,52 @@ function BorrowerInput({
         <p className="mt-3 text-base text-slate-600">Answer a few quick questions. We&apos;ll run the numbers behind the scenes.</p>
       </div>
 
-      <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-        <span className="text-xs font-medium uppercase tracking-wide text-slate-500">Try a sample</span>
-        {SAMPLE_PRESETS.map((preset) => (
-          <button
-            key={preset.id}
-            type="button"
-            title={preset.summary}
-            className={`rounded-full border px-3 py-1 text-sm ${
-              activePreset === preset.id ? 'border-blue-600 bg-blue-600 text-white' : 'border-blue-100 bg-white text-blue-800'
-            }`}
-            onClick={() => onApplyPreset(preset.id)}
-          >
-            {preset.name}
-          </button>
-        ))}
+      <div className="mt-5 flex justify-center">
+        <button
+          type="button"
+          className="text-sm font-medium text-blue-800 underline-offset-2 hover:underline"
+          aria-expanded={samplesOpen}
+          onClick={() => setSamplesOpen((open) => !open)}
+        >
+          Try a sample
+        </button>
       </div>
+      {samplesOpen ? (
+        <div className="mt-3 flex flex-wrap justify-center gap-2">
+          {SAMPLE_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              title={preset.summary}
+              className={`rounded-full border px-3 py-1 text-sm ${
+                activePreset === preset.id ? 'border-blue-600 bg-blue-600 text-white' : 'border-blue-100 bg-white text-blue-800'
+              }`}
+              onClick={() => onApplyPreset(preset.id)}
+            >
+              {preset.name}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      <ol className="mt-6 grid grid-cols-4 gap-2" aria-label="Estimate steps">
+        {steps.map((label, index) => (
+          <li key={label}>
+            <button
+              type="button"
+              className={`w-full rounded-full px-2 py-2 text-xs font-semibold sm:text-sm ${
+                index === step ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-900'
+              }`}
+              onClick={() => setStep(index)}
+            >
+              {index + 1}. {label}
+            </button>
+          </li>
+        ))}
+      </ol>
 
       <section className="mt-6 rounded-2xl border border-blue-100 bg-white p-5 shadow-sm sm:p-6">
+        <div className={step === 0 ? '' : 'hidden'}>
         <h3 className="text-xl font-bold tracking-tight text-blue-950">What are you looking for?</h3>
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
           {BORROWER_PRODUCT_CARDS.map((card) => {
@@ -182,14 +214,21 @@ function BorrowerInput({
                 }`}
                 onClick={() => onSwitchProduct(card.kind)}
               >
-                <span className="block text-sm font-semibold text-blue-950">{card.title}</span>
+                <span className="flex items-center gap-2 text-sm font-semibold text-blue-950">
+                  <span aria-hidden="true" className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-blue-800">
+                    {card.title.slice(0, 1)}
+                  </span>
+                  {card.title}
+                </span>
                 <span className="mt-0.5 block text-xs text-slate-600">{card.subtitle}</span>
               </button>
             )
           })}
         </div>
+        </div>
 
-        <h3 className="mt-8 text-xl font-bold tracking-tight text-blue-950">A bit about the loan</h3>
+        <div className={step === 1 ? '' : 'hidden'}>
+        <h3 className="text-xl font-bold tracking-tight text-blue-950">A bit about the loan</h3>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {product.product === 'mortgage' ? (
             <>
@@ -383,6 +422,16 @@ function BorrowerInput({
 
           {product.product === 'unsecured_loan' ? (
             <>
+              <SelectField<'unsecured' | 'secured'>
+                id="borrower-loan-security"
+                label="Is an asset backing this loan?"
+                value={product.security ?? 'unsecured'}
+                onChange={(security) => onChange({ ...input, product: { ...product, security } })}
+                options={[
+                  { value: 'unsecured', label: 'No — just my income and credit' },
+                  { value: 'secured', label: 'Yes — tied to an asset' },
+                ]}
+              />
               <NumberField
                 id="borrower-loan-amount"
                 label="How much you want to borrow"
@@ -530,8 +579,13 @@ function BorrowerInput({
             />
           )}
         </div>
+        <div className="mt-4">
+          <CollateralPanel input={input} report={report} onChange={onChange} />
+        </div>
+        </div>
 
-        <h3 className="mt-8 text-xl font-bold tracking-tight text-blue-950">Your income and monthly payments</h3>
+        <div className={step === 2 ? '' : 'hidden'}>
+        <h3 className="text-xl font-bold tracking-tight text-blue-950">Your income and monthly payments</h3>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {borrower.employmentStatus === 'salaried' ? (
             <NumberField
@@ -778,28 +832,46 @@ function BorrowerInput({
             title="Add your details for the printable summary"
             onChange={onChange}
           />
-          <details className="rounded-xl border border-blue-100 bg-white p-4">
-            <summary className="cursor-pointer text-base font-bold tracking-tight text-blue-950">Import your credit report</summary>
-            <div className="mt-3">
-              <CreditImportPanel input={input} onApply={onChange} compact />
-            </div>
-          </details>
-          <details className="rounded-xl border border-blue-100 bg-white p-4">
-            <summary className="cursor-pointer text-base font-bold tracking-tight text-blue-950">Debts being paid out</summary>
-            <div className="mt-3">
-              <DebtPayoutPanel input={input} report={report} onChange={onChange} />
-            </div>
-          </details>
-          <CollateralPanel input={input} report={report} onChange={onChange} />
+          <DebtPayoutPanel input={input} report={report} onChange={onChange} />
+        </div>
         </div>
 
-        <button
-          type="button"
-          className="mt-8 w-full rounded-full bg-blue-600 px-5 py-3 text-base font-semibold text-white"
-          onClick={onSeeResult}
-        >
-          See my result →
-        </button>
+        <div className={step === 3 ? '' : 'hidden'}>
+          <h3 className="text-xl font-bold tracking-tight text-blue-950">Your credit</h3>
+          <p className="mt-2 text-sm text-slate-600">Import a credit report if you have one. You can also continue without it.</p>
+          <div className="mt-4">
+            <CreditImportPanel input={input} onApply={onChange} compact />
+          </div>
+        </div>
+
+        <div className="mt-8 flex gap-3">
+          {step > 0 ? (
+            <button
+              type="button"
+              className="rounded-full border border-blue-100 px-4 py-3 text-sm font-semibold text-blue-950"
+              onClick={() => setStep((current) => current - 1)}
+            >
+              Back
+            </button>
+          ) : null}
+          {step < 3 ? (
+            <button
+              type="button"
+              className="flex-1 rounded-full bg-blue-600 px-5 py-3 text-base font-semibold text-white"
+              onClick={() => setStep((current) => current + 1)}
+            >
+              Next
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="flex-1 rounded-full bg-blue-600 px-5 py-3 text-base font-semibold text-white"
+              onClick={onSeeResult}
+            >
+              See my result →
+            </button>
+          )}
+        </div>
       </section>
     </div>
   )
@@ -850,13 +922,29 @@ function BorrowerResult({
         </dl>
         <p className="mx-auto mt-6 max-w-xl text-sm leading-6 text-slate-700">{borrowerNextStepTip(report, levers)}</p>
         {report.debtPayout.items.length > 0 ? (
-          <p className="mx-auto mt-3 max-w-xl text-sm text-slate-700" data-testid="borrower-payout-summary">
-            Debts being paid out:{' '}
-            {report.debtPayout.items.some((item) => item.balance === null) && report.debtPayout.totalPayoutBalance === 0
-              ? 'balance unknown'
-              : report.debtPayout.totalPayoutBalance.toLocaleString('en-CA', { style: 'currency', currency: 'CAD' })}
-            . Debt share {report.debtPayout.before.tdsPercent.toFixed(1)}% before, {report.debtPayout.after.tdsPercent.toFixed(1)}% after.
-          </p>
+          <div className="mx-auto mt-6 grid max-w-xl gap-3 text-left sm:grid-cols-3" data-testid="borrower-payout-summary">
+            <div className="rounded-xl border border-blue-100 px-3 py-3">
+              <p className="text-xs text-blue-800">Debt share before</p>
+              <p className="mt-1 text-xl font-bold text-blue-950">{report.debtPayout.before.tdsPercent.toFixed(1)}%</p>
+            </div>
+            <div className="rounded-xl border border-blue-100 px-3 py-3">
+              <p className="text-xs text-blue-800">Debt share after</p>
+              <p className="mt-1 text-xl font-bold text-blue-950">{report.debtPayout.after.tdsPercent.toFixed(1)}%</p>
+            </div>
+            <div className="rounded-xl border border-blue-100 px-3 py-3">
+              <p className="text-xs text-blue-800">Payout total</p>
+              <p className="mt-1 text-xl font-bold text-blue-950">
+                {report.debtPayout.items.some((item) => item.balance === null)
+                  ? 'Balance still needed'
+                  : report.debtPayout.totalPayoutBalance.toLocaleString('en-CA', { style: 'currency', currency: 'CAD' })}
+              </p>
+            </div>
+            {report.debtPayout.items.some((item) => item.balance === null) ? (
+              <p className="text-sm text-slate-700 sm:col-span-3">
+                Add the balance for each debt being paid out so the payout total can be shown.
+              </p>
+            ) : null}
+          </div>
         ) : null}
       </section>
 
@@ -871,6 +959,7 @@ function BorrowerResult({
         conditions={conditions}
         checkedIds={checkedConditionIds}
         idPrefix="borrower"
+        compact
         onToggle={onToggleCondition}
         onCheckAll={onCheckAllConditions}
         onReset={onResetConditions}

@@ -536,6 +536,16 @@ export function InputForm({ input, onChange }: InputFormProps) {
 
           {product.product === 'unsecured_loan' ? (
             <>
+              <SelectField<'unsecured' | 'secured'>
+                id="loan-security"
+                label="Is an asset backing this loan?"
+                value={product.security ?? 'unsecured'}
+                onChange={(security) => onChange({ ...input, product: { ...product, security } })}
+                options={[
+                  { value: 'unsecured', label: 'No — just my income and credit' },
+                  { value: 'secured', label: 'Yes — tied to an asset' },
+                ]}
+              />
               <NumberField
                 id="loan-amount"
                 label="How much you want to borrow"
