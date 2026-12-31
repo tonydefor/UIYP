@@ -610,9 +610,8 @@ High Credit $5,000
 Rating Code R1
 `)
     expect(report.tradelines[0]?.balance).toBe(50)
-    expect(report.tradelines[0]?.paymentAmount).toBe(5269)
+    expect(report.tradelines[0]?.paymentAmount).toBeNull()
     expect(report.tradelines[0]?.checkNotes?.join(' ')).toContain('may be $0')
-    expect(report.tradelines[0]?.checkNotes?.join(' ')).toContain('may be $269')
   })
 
   it('leaves out a paid account with a closed date even when the balance is a small amount', () => {
@@ -720,6 +719,92 @@ Rating Code R1
 `
     expect(parseCreditReportInput(text, 688, 95).creditScore).toBe(688)
     expect(parseCreditReportInput(text, 688, 80).creditScore).toBe(0)
+  })
+
+  it('reads payment only from a dollar amount on the Payment line', () => {
+    const report = parseCreditReportInput(`EQUIFAX Credit Report
+Accounts
+MAPLE RIDGE CARD
+Account Number ****1001
+Member Number 55AA1001
+Association Code Individual
+Balance $640
+| Payment Actual Payment Association Code Individual
+| Date of Account 2018-06-19 Rating Code R1
+Narrative Revolving account. Monthly payments.
+CEDAR POINT AUTO
+Account Number ****1002
+Member Number 66BB2002
+Association Code Individual
+Balance $4200
+Payment $265 Actual Payment Association Code Individual |
+| Date of Account 2017-04-11 Rating Code I1
+Narrative Installment account. Monthly payments.
+NORTHLINE LOAN
+Account Number ****1003
+Member Number 77CC3003
+Association Code Joint
+Balance $3100
+| Payment $265 Actual Payment $240 Association Code Joint !
+| Date of Account 2016-09-08 Rating Code I1 ;
+Narrative Installment account. Bi-weekly payments.
+HARBOUR CARD
+Account Number ****1004
+Member Number 88DD4004
+Association Code Individual
+Balance $900
+| Payment $125 Actual Payment $980 Association Code Individual |
+Date of Account 2015-02-17 Rating Code R1 i
+Narrative Revolving account. Monthly payments.
+SUMMIT CARD
+Account Number ****1005
+Member Number 99EE5005
+Association Code Individual
+Balance $410
+| Payment Actual Payment $28 Association Code Individual |
+| Date of Account 2014-11-03 Rating Code O1
+Narrative Revolving account. Monthly payments.
+`)
+    expect(report.tradelines.map((item) => item.paymentAmount)).toEqual([null, 265, 265, 125, null])
+    expect(report.tradelines[2]?.paymentFrequency).toBe('biweekly')
+    expect(report.tradelines.some((item) => item.paymentAmount != null && /^20\d{2}$/.test(String(item.paymentAmount)))).toBe(false)
+  })
+
+  it('does not use a Date of Account year as the payment on a multi-account report', () => {
+    const report = parseCreditReportInput(`EQUIFAX Credit Report
+Accounts
+MAPLE RIDGE CARD
+Account Number ****1001
+Member Number 55AA1001
+Association Code Individual
+Balance $640
+Payment $265 Actual Payment Association Code Individual |
+Date of Account 2018-06-19 Rating Code R1
+CEDAR POINT AUTO
+Account Number ****1002
+Member Number 66BB2002
+Association Code Individual
+Balance $4200
+Payment Actual Payment Association Code Individual
+Date of Account 2017-04-11 Rating Code I1
+NORTHLINE LOAN
+Account Number ****1003
+Member Number 77CC3003
+Association Code Joint
+Balance $1800
+Payment $125 Actual Payment $980 Association Code Joint
+Date of Account 2016-09-08 Rating Code I1
+`)
+    expect(report.tradelines.map((item) => item.paymentAmount)).toEqual([265, null, 125])
+    expect(report.tradelines.every((item) => item.paymentAmount !== 2018 && item.paymentAmount !== 2017 && item.paymentAmount !== 2016)).toBe(true)
+  })
+
+  it('keeps a space after a redacted account number and strips a garbled token', () => {
+    const redacted = redactCreditText(`Account Number *******(Q9 Member Number 84CD21906
+Account Number ******)g9g) Member Number 84CD21906`)
+    expect(redacted.text).toContain('Account Number [redacted] Member Number')
+    expect(redacted.text).not.toContain('Q9')
+    expect(redacted.text).not.toContain('g9g')
   })
 
   it('replaces per-line warnings with a short summary', () => {

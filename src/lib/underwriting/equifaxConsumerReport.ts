@@ -470,11 +470,15 @@ function historicalEntries(block: string, prefix: string | null): { date: string
   return entries
 }
 
-function paymentFromBlock(block: string, labeled: string | undefined): string | undefined {
-  const immediate = block.match(/(?<!actual\s)payment\s*[:-]?\s*(\$?\s*[\d,]+(?:\.\d{2})?)/i)
-  if (immediate) return immediate[1]
-  if (labeled && /^\s*actual\b/i.test(labeled)) return undefined
-  if (labeled && /\$\s*\d/.test(labeled) && !/actual/i.test(labeled)) return labeled
+function paymentFromBlock(block: string): string | undefined {
+  for (const line of block.split('\n')) {
+    const label = line.match(/(?<!actual\s)\bpayment\b/i)
+    if (!label || label.index === undefined) continue
+    const rest = line.slice(label.index + label[0].length)
+    if (/^\s*actual\b/i.test(rest)) return undefined
+    const amount = rest.match(/^\s*(\$\s*[\d,]+(?:\.\d{2})?)/)
+    return amount?.[1]
+  }
   return undefined
 }
 
@@ -498,7 +502,7 @@ export function parseEquifaxConsumerReport(rawText: string, confirmedScore?: num
     const ratingText = fields['rating code'] || ratingTokenFromBlock(block.body)
     let resolved = resolveRating(ratingText, description)
     const frequency = frequencyOf(`${narrative} ${description} ${block.body}`)
-    const paymentRead = amountReading(paymentFromBlock(block.body, fields.payment))
+    const paymentRead = amountReading(paymentFromBlock(block.body))
     const balanceRead = amountReading(fields.balance)
     const highRead = amountReading(fields['high credit'])
     const limitRead = amountReading(fields['credit limit'])

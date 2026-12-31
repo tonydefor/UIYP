@@ -132,6 +132,7 @@ export function redactCreditText(text: string): { text: string; redacted: boolea
   next = next.replace(/\b(?:file\s*(?:number|no\.?|#))\s*[:-]?\s*\S+/gi, 'File number [redacted]')
   next = next.replace(/\bVIN\s*[:-]?\s*[A-HJ-NPR-Z0-9]{8,17}\b/gi, 'VIN [redacted]')
   next = next.replace(/\baccount\s+number\b[:\s]*?(?:(?!\b(?:member\s+number|phone)\b)[^\n])*/gi, 'Account Number [redacted]')
+  next = next.replace(/(\[redacted\])(?=Member Number|Phone)/gi, '$1 ')
   next = next.replace(/\bmember\s+number\b[:\s]*\S+/gi, 'Member Number [redacted]')
   next = next.replace(/\b(?=[A-Za-z0-9]{8,12}\b)(?=[A-Za-z0-9]*[A-Za-z])(?=(?:[A-Za-z0-9]*\d){6})[A-Za-z0-9]+\b/g, '[id redacted]')
   next = next.replace(/(?:\*|x|X|¥|\+|#){2,}[\d¥*xX+#-]{2,}/g, '[account redacted]')
