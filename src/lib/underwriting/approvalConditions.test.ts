@@ -31,6 +31,16 @@ describe('imported collections', () => {
     expect(titles(items)).toContain('Collection on the credit report')
     expect(items.find((item) => item.id === 'profile.collection_account')?.detail).toContain('lender will ask')
   })
+
+  it('says a paid zero-balance collection was written off in the past and is now paid', () => {
+    const input = structuredClone(toronto)
+    input.creditCollections = [{ lender: 'North Collections', balance: 0, rating: 'R9' }]
+    const detail = conditionsFor(input).find((item) => item.id === 'profile.collection_account')?.detail ?? ''
+    expect(detail).toContain('written off or sent to collections in the past')
+    expect(detail).toContain('now paid')
+    expect(detail).toContain('lender will ask')
+    expect(detail).not.toContain('listed as a collection')
+  })
 })
 
 function titles(items: ApprovalCondition[]): string[] {

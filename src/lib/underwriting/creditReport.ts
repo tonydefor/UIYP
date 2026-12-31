@@ -1,3 +1,4 @@
+import { looksLikeEquifaxConsumerReport, parseEquifaxConsumerReport } from './equifaxConsumerReport'
 import { replaceImportedDebts } from './debts'
 import { cloneUnderwritingInput } from './scenarios'
 import type { CreditBureauId } from './providers/creditBureau'
@@ -52,6 +53,17 @@ export type CreditTradeline = {
   /** OCR suggestion only. Not applied until the reviewer confirms it. */
   suggestedRating: CreditRatingCode | null
   lowConfidenceFields: string[]
+  paymentAmount?: number | null
+  paymentFrequency?: 'monthly' | 'biweekly' | 'weekly' | 'semimonthly' | null
+  paymentFrequencyAssumed?: boolean
+  firstDelinquency?: string | null
+  historicalDelinquencies?: { date: string; rate: string }[]
+  paidOrClosed?: boolean
+  exclusionReason?: string | null
+  incomplete?: boolean
+  lenderNeedsCheck?: boolean
+  ratingDescription?: string | null
+  checkNotes?: string[]
 }
 
 export type ParsedCreditReport = {
@@ -65,6 +77,7 @@ export type ParsedCreditReport = {
   totalSelectedMonthlyDebt: number
   derogatoryFlags: string[]
   warnings: string[]
+  missingPages?: number[]
 }
 
 export type SampleCreditReport = {
@@ -102,6 +115,28 @@ export function redactSin(text: string): { text: string; redacted: boolean } {
     text: text.replace(pattern, '[SIN redacted]'),
     redacted,
   }
+}
+
+export function redactCreditText(text: string): { text: string; redacted: boolean } {
+  const sin = redactSin(text)
+  let next = sin.text
+  const before = next
+  next = next.replace(/(?:personal information|employment)[\s\S]*?(?=\n\s*accounts\b)/gi, '[personal section removed]\n')
+  next = next.replace(/\n\s*inquiries\b[\s\S]*?(?=\n\s*(?:public records|secured loans|bank alerts|collections)\b|$)/gi, '\n[inquiries removed]\n')
+  next = next.replace(/\n\s*secured loans\b[\s\S]*?(?=\n\s*(?:public records|inquiries|bank alerts|collections)\b|$)/gi, '\n[secured loans removed]\n')
+  next = next.replace(/\b(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b/g, '[phone redacted]')
+  next = next.replace(/\b(?:birth\s*date|date\s*of\s*birth|dob)\b[^\n]*/gi, 'Birth Date [redacted]')
+  next = next.replace(/\b(?:address|current address|former address|street)\b[^\n]*/gi, 'Address [redacted]')
+  next = next.replace(/\b(?:name|consumer)\s*[:-]?\s*[^\n]+/gi, 'Name [redacted]')
+  next = next.replace(/\b(?:employer|employment)\s*[:-]?\s*[^\n]+/gi, 'Employer [redacted]')
+  next = next.replace(/\b(?:file\s*(?:number|no\.?|#))\s*[:-]?\s*\S+/gi, 'File number [redacted]')
+  next = next.replace(/\bVIN\s*[:-]?\s*[A-HJ-NPR-Z0-9]{8,17}\b/gi, 'VIN [redacted]')
+  next = next.replace(/\baccount\s+number\s*[:-]?\s*\S+/gi, 'Account Number [redacted]')
+  next = next.replace(/(?:\*|x|X|¥|\+|#){2,}[\d¥*xX+#-]{2,}/g, '[account redacted]')
+  next = next.replace(/\bmember\s+number\s*[:-]?\s*\S+/gi, 'Member Number [redacted]')
+  next = next.replace(/\b(?:sin|social insurance number)\b[^\n]*/gi, 'SIN [redacted]')
+  next = next.replace(/\b\d{3}[-\s]\d{3}[-\s]\d{3}\b/g, '[SIN redacted]')
+  return { text: next, redacted: sin.redacted || next !== before }
 }
 
 export function parseRatingCode(value: unknown): CreditRatingCode {
@@ -381,7 +416,7 @@ function buildTradeline(raw: RawTradeline, index: number, warnings: string[]): C
     paymentEstimated,
     status,
     selectedByDefault: type !== 'mortgage' && (monthlyPayment ?? 0) > 0,
-    highCredit: highCredit === null ? (creditLimit ?? null) : Math.max(0, highCredit),
+    highCredit: raw.highCredit === null ? null : highCredit === null ? (creditLimit ?? null) : Math.max(0, highCredit),
     pastDueAmount: pastDueAmount === null ? null : Math.max(0, pastDueAmount),
     late30Count: late30Count === null ? null : Math.max(0, late30Count),
     late60Count: late60Count === null ? null : Math.max(0, late60Count),
@@ -967,14 +1002,37 @@ export function markLowConfidence(report: ParsedCreditReport, rawText = ''): Par
   }
 }
 
-export function parseCreditReportInput(rawText: string): ParsedCreditReport {
-  const redacted = redactSin(rawText)
+export function collectionReportNote(items: { lender: string; balance: number | null }[]): string {
+  const paid = items.filter((item) => item.balance === 0)
+  const open = items.filter((item) => item.balance !== 0)
+  const sentences: string[] = []
+  if (open.length > 0) {
+    const names = open.map((item) => item.lender).join(', ')
+    sentences.push(`${names} ${open.length === 1 ? 'is' : 'are'} listed as a collection on the credit report.`)
+  }
+  if (paid.length > 0) {
+    const names = paid.map((item) => item.lender).join(', ')
+    sentences.push(
+      `${names} ${paid.length === 1 ? 'was' : 'were'} written off or sent to collections in the past, and ${paid.length === 1 ? 'is' : 'are'} now paid.`,
+    )
+  }
+  sentences.push(
+    `A lender will ask about ${items.length === 1 ? 'it' : 'them'}, even if the monthly payment is left out of this estimate.`,
+  )
+  return sentences.join(' ')
+}
+
+export function parseCreditReportInput(rawText: string, confirmedScore?: number, scoreConfidence?: number): ParsedCreditReport {
+  const redacted = redactCreditText(rawText)
   const text = redacted.text.trim()
   if (!text) {
     return emptyReport(['Paste or upload a credit report before parsing.'])
   }
-  const tabular = text.startsWith('{') ? null : parseTabularReport(text)
-  const parsed = text.startsWith('{')
+  const equifax = looksLikeEquifaxConsumerReport(rawText) ? parseEquifaxConsumerReport(rawText, confirmedScore, scoreConfidence) : null
+  const tabular = text.startsWith('{') || equifax ? null : parseTabularReport(text)
+  const parsed = equifax
+    ? equifax
+    : text.startsWith('{')
     ? parseJsonReport(text)
     : tabular
       ? tabular
@@ -984,13 +1042,25 @@ export function parseCreditReportInput(rawText: string): ParsedCreditReport {
             return documentReport.tradelines.length > 0 ? documentReport : parsePlainTextReport(text)
           })()
         : parsePlainTextReport(text)
-  if (!redacted.redacted) {
-    return parsed
+  const usable = parsed.tradelines.filter((item) => !/credit limit|high credit|^tradeline\s+\d+/i.test(item.lender))
+  if (usable.length !== parsed.tradelines.length) {
+    parsed.tradelines = usable
+    parsed.warnings = ['The accounts could not be read clearly. Enter the debts yourself.']
   }
-  return {
-    ...parsed,
-    warnings: [...parsed.warnings, 'A Social Insurance Number was found and removed. It was not stored or shown.'],
-  }
+  const warnings = summarizeImportWarnings(parsed.warnings, parsed.tradelines.length)
+  if (redacted.redacted) warnings.push('A Social Insurance Number was found and removed. It was not stored or shown.')
+  return { ...parsed, warnings }
+}
+
+function summarizeImportWarnings(warnings: string[], accountCount: number): string[] {
+  const noisy = warnings.filter((warning) => /^Line \d+ was not recognized/.test(warning) || /could not be read/.test(warning))
+  if (noisy.length === 0 && warnings.length <= 2) return warnings
+  const kept = warnings.filter((warning) => !/^Line \d+ was not recognized/.test(warning) && !/could not be read/.test(warning))
+  const summary = accountCount > 0 ? `Read ${accountCount} account${accountCount === 1 ? '' : 's'}.` : 'No accounts were clear enough to review.'
+  const missingAccounts = kept.find((warning) => warning.includes('Some accounts may be missing'))
+  const missingPages = kept.find((warning) => warning.includes('Missing printed pages'))
+  const short = [summary, ...kept.filter((warning) => warning !== summary && warning !== missingAccounts && warning !== missingPages)].slice(0, 3)
+  return [...short, missingPages, missingAccounts].filter((warning): warning is string => Boolean(warning))
 }
 
 export function selectedTradelineMonthlyDebt(report: ParsedCreditReport, selectedTradelineIds: string[]): number {
@@ -1009,7 +1079,8 @@ export function applyCreditReportToProfile(
 ): UnderwritingInput {
   const next = cloneUnderwritingInput(baseInput)
   const monthlyDebt = selectedTradelineMonthlyDebt(report, selectedTradelineIds)
-  const creditScore = Math.min(900, Math.max(300, Math.round(report.creditScore || 0)))
+  const importedScore = Math.round(report.creditScore || 0)
+  const creditScore = importedScore >= 300 && importedScore <= 900 ? importedScore : 0
 
   if (target === 'co_signer') {
     next.borrower.coSigner = {
@@ -1039,6 +1110,7 @@ export function applyCreditReportToProfile(
       label: item.lender,
       kind: item.type === 'credit_card' || item.type === 'line_of_credit' ? 'revolving' : item.type === 'mortgage' ? 'mortgage' : 'installment',
       monthlyPayment: item.monthlyPayment ?? 0,
+      paymentUnread: item.monthlyPayment === null && (item.balance ?? 0) > 0,
       balance: item.balance,
       countsInGds: false,
       includedInDebtService: item.type !== 'mortgage',

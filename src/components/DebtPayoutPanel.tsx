@@ -28,7 +28,7 @@ export function DebtPayoutPanel({ input, report, onChange }: DebtPayoutPanelProp
                 </p>
               </div>
               <div className="flex items-center gap-3">
-                <p className="text-[15px] font-semibold text-[#0f2d5c]">{formatCadExact(debt.monthlyPayment)}/mo</p>
+                <p className="text-[15px] font-semibold text-[#0f2d5c]">{debt.paymentUnread ? 'Payment not found' : `${formatCadExact(debt.monthlyPayment)}/mo`}</p>
                 <label className="flex min-h-[44px] items-center gap-2 text-[13px] font-semibold text-[#0f2d5c]">
                   <input
                     type="checkbox"
@@ -42,6 +42,30 @@ export function DebtPayoutPanel({ input, report, onChange }: DebtPayoutPanelProp
                 </label>
               </div>
             </div>
+            {debt.paymentUnread ? (
+              <div className="mt-3 flex flex-wrap items-end gap-3">
+                <label className="flex flex-col gap-[7px] text-[13px] font-semibold text-[#0f2d5c]">
+                  Monthly payment
+                  <input
+                    className="min-h-[46px] rounded-[9px] border border-[#475569] bg-white px-3 text-[15px] font-normal text-[#1e293b]"
+                    type="number"
+                    min={0}
+                    aria-label={`Payment for ${debt.label}`}
+                    onChange={(event) => {
+                      const monthlyPayment = Number(event.target.value)
+                      onChange(withDebtSchedule(input, debts.map((item) => (item.id === debt.id ? { ...item, monthlyPayment, paymentUnread: false } : item))))
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="min-h-[44px] text-[13px] font-semibold text-[#1d4ed8]"
+                  onClick={() => onChange(withDebtSchedule(input, debts.map((item) => (item.id === debt.id ? { ...item, monthlyPayment: 0, paymentUnread: false } : item))))}
+                >
+                  No payment
+                </button>
+              </div>
+            ) : null}
             {debt.paidOut ? (
               <label className="mt-3 flex flex-col gap-[7px] text-[13px] font-semibold text-[#0f2d5c]">
                 Paid from
