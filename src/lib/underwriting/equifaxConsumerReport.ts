@@ -473,15 +473,17 @@ function historicalEntries(block: string, prefix: string | null): { date: string
 function paymentFromBlock(block: string): string | undefined {
   for (const rawLine of block.split('\n')) {
     const line = rawLine.replace(/p\s*a\s*y\s*m\s*e\s*n\s*t/gi, 'Payment')
-    const label = line.match(/(?<!actual\s)\bpayment\b/i)
-    if (!label || label.index === undefined) continue
-    const rest = line.slice(label.index + label[0].length).replace(/^\s*[:-]?\s*/, '')
-    if (/^actual\b/i.test(rest)) return undefined
-    const cut = rest.search(/\b(?:actual payment|association code|date of account|rating code|narrative)\b/i)
-    const sameLine = (cut >= 0 ? rest.slice(0, cut) : rest).replace(/\b20\d{2}-\d{2}-\d{2}\b/g, ' ')
-    const candidate = sameLine.replace(/\bS\s*(?=\d)/, '$').trim()
-    if (/\$?\s*\d/.test(candidate)) return candidate
-    return undefined
+    const labels = [...line.matchAll(/(?<!(?:actual|last)\s+)\bpayment\b/gi)]
+    for (const label of labels) {
+      if (label.index === undefined) continue
+      const rest = line.slice(label.index + label[0].length).replace(/^\s*[:-]?\s*/, '')
+      if (/^actual\b/i.test(rest)) return undefined
+      const cut = rest.search(/\b(?:actual payment|association code|date of account|rating code|narrative|closed|opened)\b/i)
+      const sameLine = (cut >= 0 ? rest.slice(0, cut) : rest).replace(/\b20\d{2}-\d{2}-\d{2}\b/g, ' ')
+      const candidate = sameLine.replace(/\bS\s*(?=\d)/, '$').trim()
+      if (/\$?\s*\d/.test(candidate)) return candidate
+      return undefined
+    }
   }
   return undefined
 }

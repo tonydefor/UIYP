@@ -771,6 +771,67 @@ Narrative Revolving account. Monthly payments.
     expect(report.tradelines.some((item) => item.paymentAmount != null && /^20\d{2}$/.test(String(item.paymentAmount)))).toBe(false)
   })
 
+  it('skips a Last Payment date and still reads the later Payment line', () => {
+    const report = parseCreditReportInput(`EQUIFAX Credit Report
+Accounts
+MAPLE RIDGE CARD
+Account Number ****1001
+Member Number 55AA1001
+Association Code Individual
+Balance $640
+| Opened 2016-03-08 Last Payment 2018-04-12 Closed 2018-05-01
+| Payment Actual Payment Association Code Individual
+| Date of Account 2018-06-19 Rating Code R1
+CEDAR POINT AUTO
+Account Number ****1002
+Member Number 66BB2002
+Association Code Individual
+Balance $4200
+| Opened 2015-02-11 Last Payment 2017-03-09 Closed 2017-04-01
+Payment $265 Actual Payment Association Code Individual |
+| Date of Account 2017-04-11 Rating Code I1
+NORTHLINE LOAN
+Account Number ****1003
+Member Number 77CC3003
+Association Code Joint
+Balance $3100
+| Opened 2014-07-16 Last Payment 2016-08-20 Closed 2016-09-01
+| Payment $265 Actual Payment $240 Association Code Joint !
+| Date of Account 2016-09-08 Rating Code I1
+HARBOUR CARD
+Account Number ****1004
+Member Number 88DD4004
+Association Code Individual
+Balance $900
+| Opened 2013-01-22 Last Payment 2015-01-14 Closed 2015-02-01
+| Payment $125 Actual Payment $980 Association Code Individual |
+Date of Account 2015-02-17 Rating Code R1
+SUMMIT CARD
+Account Number ****1005
+Member Number 99EE5005
+Association Code Individual
+Balance $410
+| Opened 2012-06-05 Last Payment 2014-10-18 Closed 2014-11-01
+| Payment Actual Payment $28 Association Code Individual |
+| Date of Account 2014-11-03 Rating Code O1
+`)
+    expect(report.tradelines.map((item) => item.paymentAmount)).toEqual([null, 265, 265, 125, null])
+  })
+
+  it('reads Payment when Last Payment and Payment share one line', () => {
+    const report = parseCreditReportInput(`EQUIFAX Credit Report
+Accounts
+MAPLE RIDGE CARD
+Account Number ****1001
+Member Number 55AA1001
+Association Code Individual
+Balance $640
+Opened 2016-03-08 Last Payment 2018-04-12 Payment $265 Actual Payment Association Code Individual
+Date of Account 2018-06-19 Rating Code R1
+`)
+    expect(report.tradelines[0]?.paymentAmount).toBe(265)
+  })
+
   it('reads OCR payment variants on the Payment line only', () => {
     const report = parseCreditReportInput(`EQUIFAX Credit Report
 Accounts
