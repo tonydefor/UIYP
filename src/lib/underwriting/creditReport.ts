@@ -122,16 +122,20 @@ export function redactCreditText(text: string): { text: string; redacted: boolea
   let next = sin.text
   const before = next
   next = next.replace(/(?:personal information|employment)[\s\S]*?(?=\n\s*accounts\b)/gi, '[personal section removed]\n')
-  next = next.replace(/\n\s*inquiries\b[\s\S]*?(?=\n\s*(?:public records|secured loans|bank alerts|collections)\b|$)/gi, '\n[inquiries removed]\n')
+  next = next.replace(/(?:^|\n)\s*inquiries\b[\s\S]*?(?=\n\s*(?:public records|secured loans|bank alerts|collections)\b|$)/gi, '\n[inquiries removed]\n')
   next = next.replace(/\n\s*secured loans\b[\s\S]*?(?=\n\s*(?:public records|inquiries|bank alerts|collections)\b|$)/gi, '\n[secured loans removed]\n')
-  next = next.replace(/\b(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b/g, '[phone redacted]')
+  next = next.replace(/\b(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b/g, '[phone redacted]')
   next = next.replace(/\b(?:birth\s*date|date\s*of\s*birth|dob)\b[^\n]*/gi, 'Birth Date [redacted]')
   next = next.replace(/\b(?:address|current address|former address|street)\b[^\n]*/gi, 'Address [redacted]')
   next = next.replace(/\b(?:name|consumer)\s*[:-]?\s*[^\n]+/gi, 'Name [redacted]')
   next = next.replace(/\b(?:employer|employment)\s*[:-]?\s*[^\n]+/gi, 'Employer [redacted]')
   next = next.replace(/\b(?:file\s*(?:number|no\.?|#))\s*[:-]?\s*\S+/gi, 'File number [redacted]')
   next = next.replace(/\bVIN\s*[:-]?\s*[A-HJ-NPR-Z0-9]{8,17}\b/gi, 'VIN [redacted]')
-  next = next.replace(/\baccount\s+number\s*[:-]?\s*\S+/gi, 'Account Number [redacted]')
+  next = next.replace(/\baccount\s+number\s*[:-]?\s*\S+(?:\s+\d{2,})?/gi, 'Account Number [redacted]')
+  next = next
+    .split('\n')
+    .map((line) => (/inquir|member|phone|\bid\b/i.test(line) ? line.replace(/\b\d{6,}\b/g, '[id redacted]') : line))
+    .join('\n')
   next = next.replace(/(?:\*|x|X|¥|\+|#){2,}[\d¥*xX+#-]{2,}/g, '[account redacted]')
   next = next.replace(/\bmember\s+number\s*[:-]?\s*\S+/gi, 'Member Number [redacted]')
   next = next.replace(/\b(?:sin|social insurance number)\b[^\n]*/gi, 'SIN [redacted]')

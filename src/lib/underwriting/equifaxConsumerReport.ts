@@ -59,11 +59,20 @@ function normalizeOcr(text: string): string {
     .replace(/[ \t]+/g, ' ')
 }
 
+function footerText(text: string): string {
+  return text
+    .replace(/\bpa[gq]e\b/gi, 'page')
+    .replace(/\bpage\s*\n\s*/gi, 'page ')
+    .replace(/\bof\s*\n\s*/gi, 'of ')
+    .replace(/\bof\s+[lI](\d)\b/g, 'of 1$1')
+    .replace(/\bof\s+(\d)\s+(\d)\b/g, 'of $1$2')
+}
+
 function pageNumbers(text: string): { printed: number[]; total: number | null } {
   const printed: number[] = []
   let total: number | null = null
   const pattern = /page\s+(?:(\d)0f|(\d+)\s+of)\s+(\d+)/gi
-  for (const match of text.matchAll(pattern)) {
+  for (const match of footerText(text).matchAll(pattern)) {
     printed.push(Number(match[1] ?? match[2]))
     total = Number(match[3])
   }
@@ -120,25 +129,6 @@ function amountReading(raw: string | undefined): { value: number | null; suspect
     likely = digits === '50' ? 0 : Number(digits.slice(1))
   }
   return { value, suspect: true, likely, shown }
-}
-
-function isReviewContinuation(line: string): boolean {
-  return isAccountReviewLine(line) && !/account\s*review/i.test(line)
-}
-
-function countAccountReviews(text: string): number {
-  const lines = text.split('\n').map((line) => line.trim()).filter(Boolean)
-  let count = 0
-  let previousWasReview = false
-  for (const line of lines) {
-    if (!isAccountReviewLine(line)) {
-      previousWasReview = false
-      continue
-    }
-    if (!(previousWasReview && isReviewContinuation(line))) count += 1
-    previousWasReview = true
-  }
-  return count
 }
 
 function stripPageFurniture(text: string): string {
@@ -292,6 +282,26 @@ function normalizeRatingToken(value: string): string {
     .trim()
 }
 
+function ratingTokenFromBlock(block: string): string {
+  const joined = block.replace(/\brating\s*\n\s*code\b/gi, 'Rating Code')
+  const labeled = joined.match(/rating\s+code\s*[:-]?\s*([RIOM]|[l|0])?\s*([0-9])/i)
+  if (labeled) return `${labeled[1] ?? ''}${labeled[2]}`.trim()
+  const standalone = joined.match(/(?:^|\n)\s*([RIOM][0-9])\s*(?:\n|$)/i)
+  return standalone?.[1] ?? ''
+}
+
+function ratingFromAccount(lender: string, description: string, narrative: string, historyClean: boolean): CreditRatingCode | null {
+  const text = `${lender} ${description} ${narrative}`.toLowerCase()
+  const prefix = /mortgage/.test(text) ? 'M' : /installment|auto|vehicle|car/.test(text) ? 'I' : /open/.test(text) ? 'O' : /revolving|visa|mastercard|credit card/.test(text) ? 'R' : null
+  if (!prefix) return null
+  const status = `${description} ${narrative}`.toLowerCase()
+  if (/written off|collection|bad debt/.test(status)) return { raw: `${prefix}9`, prefix, rating: 9 }
+  if (/paid as agreed|pays as agreed|up to date|clean history|no late/.test(status) || historyClean) {
+    return { raw: `${prefix}1`, prefix, rating: 1 }
+  }
+  return null
+}
+
 function resolveRating(codeText: string, description: string): { rating: CreditRatingCode; suggested: CreditRatingCode | null } {
   const described = ratingFromDescription(description)
   const normalized = normalizeRatingToken(codeText)
@@ -427,16 +437,26 @@ function splitAccounts(text: string): { lender: string; body: string; incomplete
 
 function historicalEntries(block: string, prefix: string | null): { date: string; rate: string }[] {
   const lines = block.split('\n')
-  const start = lines.findIndex((line) => /historical\s+delinquenc/i.test(line))
+  const start = lines.findIndex((line) => /historical\s+delinquenc|account\s+history/i.test(line))
   if (start < 0) return []
-  const row = lines.slice(start, start + 2).join(' ')
+  const section: string[] = []
+  for (let index = start; index < lines.length; index += 1) {
+    if (index > start && /account\s+review|has been reviewed/i.test(lines[index])) break
+    section.push(lines[index])
+  }
   const entries: { date: string; rate: string }[] = []
-  for (const match of row.matchAll(/\b(20\d{2}-\d{2}-\d{2})\s*:\s*([RIOM]\s*[0-9]|[0-9])\b/gi)) {
+  for (const match of section.join(' ').matchAll(/\b(20\d{2}-\d{2}-\d{2})\s*:?\s*([RIOM]\s*[0-9]|[0-9])\b/gi)) {
     const raw = match[2].toUpperCase().replace(/\s+/g, '')
     if (/^[RIOM][0-9]$/.test(raw)) entries.push({ date: match[1], rate: raw })
     else if (/^[0-9]$/.test(raw) && prefix) entries.push({ date: match[1], rate: `${prefix}${raw}` })
   }
   return entries
+}
+
+function paymentFromBlock(block: string, labeled: string | undefined): string | undefined {
+  if (labeled && /\$?\s*\d/.test(labeled)) return labeled
+  const match = block.match(/\bpayment\s*[:-]?\s*(\$\s*[\d,]+(?:\.\d{2})?)/i)
+  return match?.[1] ?? labeled
 }
 
 export function parseEquifaxConsumerReport(rawText: string, confirmedScore?: number, scoreConfidence?: number): ParsedCreditReport {
@@ -451,10 +471,11 @@ export function parseEquifaxConsumerReport(rawText: string, confirmedScore?: num
   blocks.forEach((block, index) => {
     const fields = fieldsFrom(block.body)
     const description = fields['rating code description'] ?? ''
-    const resolved = resolveRating(fields['rating code'] ?? '', description)
     const narrative = fields.narrative ?? ''
-    const frequency = frequencyOf(`${narrative} ${description}`)
-    const paymentRead = amountReading(fields.payment)
+    const ratingText = fields['rating code'] || ratingTokenFromBlock(block.body)
+    let resolved = resolveRating(ratingText, description)
+    const frequency = frequencyOf(`${narrative} ${description} ${block.body}`)
+    const paymentRead = amountReading(paymentFromBlock(block.body, fields.payment))
     const balanceRead = amountReading(fields.balance)
     const highRead = amountReading(fields['high credit'])
     const limitRead = amountReading(fields['credit limit'])
@@ -466,7 +487,12 @@ export function parseEquifaxConsumerReport(rawText: string, confirmedScore?: num
     const paidOrClosed = paidDespiteBalance || (balance === 0 && (closed || /paid/i.test(narrative) || resolved.rating.rating === 1))
     const monthlyPayment = paymentAmount === null ? null : monthlyFrom(paymentAmount, frequency ?? 'monthly')
     const type = typeOf(block.lender, description, resolved.rating.raw ? resolved.rating : resolved.suggested ?? resolved.rating)
-    const history = historicalEntries(block.body, resolved.rating.prefix)
+    let history = historicalEntries(block.body, resolved.rating.prefix ?? resolved.suggested?.prefix ?? null)
+    if (!resolved.rating.raw) {
+      const inferred = ratingFromAccount(block.lender, description, narrative, history.length === 0 && /account\s+history|paid as agreed|no late/i.test(block.body))
+      if (inferred) resolved = { rating: inferred, suggested: null }
+      history = historicalEntries(block.body, resolved.rating.prefix)
+    }
     const checkNotes: string[] = []
     const flagAmount = (label: string, reading: { value: number | null; suspect: boolean; likely: number | null; shown: string }) => {
       if (!reading.suspect || reading.value === null) return
@@ -522,10 +548,6 @@ export function parseEquifaxConsumerReport(rawText: string, confirmedScore?: num
     })
   })
 
-  const reviewCount = countAccountReviews(cleaned)
-  const ratingRows = cleaned.split('\n').filter((line) => isRatingCodeRow(line)).length
-  const doubled = blocks.some((block) => block.body.split('\n').filter((line) => isRatingCodeRow(line)).length > 1)
-
   const warnings: string[] = []
     if (score === 0) warnings.push('The credit score was not found. The score already entered will be kept.')
   if (tradelines.length === 0) warnings.push('No accounts were recognized in this Equifax report.')
@@ -535,8 +557,8 @@ export function parseEquifaxConsumerReport(rawText: string, confirmedScore?: num
       `Read ${tradelines.length} account${tradelines.length === 1 ? '' : 's'}${incomplete ? `, including ${incomplete} incomplete` : ''}.`,
     )
   }
-  if (missing.length > 0) warnings.push(`Missing printed pages: ${missing.join(', ')}.`)
-  if (doubled || (reviewCount > 0 && reviewCount !== tradelines.length) || (ratingRows > 0 && ratingRows !== tradelines.length)) {
+  if (missing.length > 0) {
+    warnings.push(`Missing printed pages: ${missing.join(', ')}.`)
     warnings.push('Some accounts may be missing.')
   }
 

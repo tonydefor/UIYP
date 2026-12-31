@@ -361,8 +361,8 @@ Rating Code I9
     expect(report.tradelines.every((item) => item.ratingCode.raw !== 'R1' || item.balance === 100)).toBe(true)
   })
 
-  it('warns when account review or rating-code counts disagree with parsed accounts', () => {
-    const report = parseCreditReportInput(`EQUIFAX Credit Report
+  it('warns that accounts may be missing only when a printed page is absent', () => {
+    const complete = parseCreditReportInput(`EQUIFAX Credit Report
 Accounts
 CLEAN LENDER
 Account Number ****111
@@ -371,8 +371,138 @@ Payment $10
 Rating Code R1
 Account Review This account has been reviewed over a 24 month period
 Account Review This account has been reviewed over a 12 month period
+Page 1 of 1
 `)
-    expect(report.warnings.join(' ')).toContain('Some accounts may be missing')
+    expect(complete.warnings.join(' ')).not.toContain('Some accounts may be missing')
+
+    const missing = parseCreditReportInput(`EQUIFAX Credit Report
+Accounts
+CLEAN LENDER
+Account Number ****111
+Balance $100
+Payment $10
+Rating Code R1
+Page 1 of 2
+`)
+    expect(missing.missingPages).toEqual([2])
+    expect(missing.warnings.join(' ')).toContain('Some accounts may be missing')
+  })
+
+  it('reads a rating from the line after the balance and from a split Rating Code label', () => {
+    const afterBalance = parseCreditReportInput(`EQUIFAX Credit Report
+Accounts
+CEDAR POINT AUTO
+Account Number ****7781
+Member Number 778100
+Association Code Individual
+Balance $4,500
+I1
+Payment $210
+`)
+    const split = parseCreditReportInput(`EQUIFAX Credit Report
+Accounts
+CEDAR POINT AUTO
+Account Number ****7781
+Member Number 778100
+Association Code Individual
+Balance $4,500
+Payment $210
+Rating
+Code I1
+`)
+    expect(afterBalance.tradelines[0]?.ratingCode.raw).toBe('I1')
+    expect(split.tradelines[0]?.ratingCode.raw).toBe('I1')
+  })
+
+  it('falls back to I1 for an auto loan with a clean history and no rating line', () => {
+    const report = parseCreditReportInput(`EQUIFAX Credit Report
+Accounts
+CEDAR POINT AUTO
+Account Number ****7781
+Member Number 778100
+Association Code Individual
+Balance $4,500
+Payment $210
+Narrative Installment account. Paid as agreed.
+Account History
+No late payments.
+`)
+    expect(report.tradelines[0]?.ratingCode.raw).toBe('I1')
+  })
+
+  it('reads a paid-off mortgage payment written as Payment $1,829 Monthly', () => {
+    const report = parseCreditReportInput(`EQUIFAX Credit Report
+Accounts
+NORTHSTAR MORTGAGE
+Account Number ****9900
+High Credit $240,000 Balance $0
+Closed 2024-06-01
+Payment $1,829 Monthly
+Rating Code M1
+Rating Code Description Mortgage account, paid as agreed.
+`)
+    expect(report.tradelines[0]?.paymentAmount).toBe(1829)
+    expect(report.tradelines[0]?.monthlyPayment).toBe(1829)
+    expect(report.tradelines[0]?.selectedByDefault).toBe(false)
+  })
+
+  it('attaches dated history rows listed under Account History', () => {
+    const report = parseCreditReportInput(`EQUIFAX Credit Report
+Accounts
+MAPLE RIDGE VISA
+Account Number ****4412
+Balance $200
+Payment $25
+Rating Code O1
+Account History
+2021-05-28 O9
+2021-04-28 O9
+2021-03-28 O4
+Account Review This account has been reviewed over a 24 month period
+`)
+    expect(report.tradelines[0]?.historicalDelinquencies).toEqual([
+      { date: '2021-05-28', rate: 'O9' },
+      { date: '2021-04-28', rate: 'O9' },
+      { date: '2021-03-28', rate: 'O4' },
+    ])
+  })
+
+  it('does not treat a misread or split page footer as a missing page', () => {
+    const report = parseCreditReportInput(`EQUIFAX Credit Report
+Accounts
+MAPLE RIDGE VISA
+Account Number ****4412
+Balance $200
+Payment $25
+Rating Code R1
+Page 1 of 12
+Page 2 of 12
+Paqe 3 of l2
+Page 4 of 12
+Page
+5 of 12
+Page 6 of 12
+Page 7 of 12
+Page 8 of 12
+Page 9 of 12
+Page 10 of 12
+Page 11 of 12
+Page 12 of 12
+`)
+    expect(report.missingPages).toEqual([])
+    expect(report.warnings.join(' ')).not.toContain('Missing printed pages')
+    expect(report.warnings.join(' ')).not.toContain('Some accounts may be missing')
+  })
+
+  it('redacts inquiry phones, long member numbers, and the rest of a split account token', () => {
+    const redacted = redactCreditText(`Accounts
+Account Number **** 88
+Inquiries
+SAMPLE LENDER Member 4455661 Phone 4165550199
+`)
+    expect(redacted.text).not.toContain('88')
+    expect(redacted.text).not.toContain('4455661')
+    expect(redacted.text).not.toContain('4165550199')
   })
 
   it('flags dollar amounts that lost the dollar sign and does not rewrite them', () => {
@@ -454,11 +584,11 @@ Rating Code I1
 Account Review
 This account has been reviewed overa2omonthperiod
 Page 1 of 2
+Page 2 of 2
 `)
     expect(report.tradelines).toHaveLength(2)
     expect(report.warnings.join(' ')).not.toContain('Some accounts may be missing')
-    expect(report.missingPages).toEqual([2])
-    expect(report.warnings.join(' ')).toContain('Missing printed pages: 2')
+    expect(report.missingPages).toEqual([])
   })
 
   it('drops inquiries and secured loans from the displayed text', () => {

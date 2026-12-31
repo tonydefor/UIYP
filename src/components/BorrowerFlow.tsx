@@ -95,6 +95,13 @@ export function BorrowerFlow(props: BorrowerFlowProps) {
 
   const stepIndex = steps.findIndex((item) => item.id === step)
 
+  function updateInput(next: UnderwritingInput) {
+    onChange(next)
+    if (!detailsError?.includes('payment was not found')) return
+    const unresolved = (next.debts ?? []).some((debt) => debt.paymentUnread && !debt.paidOut)
+    if (!unresolved) setDetailsError(null)
+  }
+
   function goNext() {
     if (step === 'details') {
       const message = detailsMissingMessage(input, debtsEntered || Boolean(activePreset))
@@ -267,7 +274,7 @@ export function BorrowerFlow(props: BorrowerFlowProps) {
           <h2 className="text-[32px] font-bold leading-[37px] text-[#0f2d5c] sm:text-[40px] sm:leading-[46px]">Debts</h2>
           <p className="mt-2 text-[15px] text-[#475569]">Mark any debt you&apos;ll fully pay off before taking on the new loan.</p>
           <div className="mt-4">
-            <DebtPayoutPanel input={input} report={report} onChange={onChange} />
+            <DebtPayoutPanel input={input} report={report} onChange={updateInput} />
           </div>
           {detailsError ? <p className="mt-3 text-[13px] text-[#991b1b]">{detailsError}</p> : null}
         </div>
