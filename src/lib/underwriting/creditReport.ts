@@ -131,13 +131,10 @@ export function redactCreditText(text: string): { text: string; redacted: boolea
   next = next.replace(/\b(?:employer|employment)\s*[:-]?\s*[^\n]+/gi, 'Employer [redacted]')
   next = next.replace(/\b(?:file\s*(?:number|no\.?|#))\s*[:-]?\s*\S+/gi, 'File number [redacted]')
   next = next.replace(/\bVIN\s*[:-]?\s*[A-HJ-NPR-Z0-9]{8,17}\b/gi, 'VIN [redacted]')
-  next = next.replace(/\baccount\s+number\s*[:-]?\s*\S+(?:\s+\d{2,})?/gi, 'Account Number [redacted]')
-  next = next
-    .split('\n')
-    .map((line) => (/inquir|member|phone|\bid\b/i.test(line) ? line.replace(/\b\d{6,}\b/g, '[id redacted]') : line))
-    .join('\n')
+  next = next.replace(/\baccount\s+number\b[:\s]*?(?:(?!\b(?:member\s+number|phone)\b)[^\n])*/gi, 'Account Number [redacted]')
+  next = next.replace(/\bmember\s+number\b[:\s]*\S+/gi, 'Member Number [redacted]')
+  next = next.replace(/\b(?=[A-Za-z0-9]{8,12}\b)(?=[A-Za-z0-9]*[A-Za-z])(?=(?:[A-Za-z0-9]*\d){6})[A-Za-z0-9]+\b/g, '[id redacted]')
   next = next.replace(/(?:\*|x|X|¥|\+|#){2,}[\d¥*xX+#-]{2,}/g, '[account redacted]')
-  next = next.replace(/\bmember\s+number\s*[:-]?\s*\S+/gi, 'Member Number [redacted]')
   next = next.replace(/\b(?:sin|social insurance number)\b[^\n]*/gi, 'SIN [redacted]')
   next = next.replace(/\b\d{3}[-\s]\d{3}[-\s]\d{3}\b/g, '[SIN redacted]')
   return { text: next, redacted: sin.redacted || next !== before }

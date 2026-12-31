@@ -68,13 +68,29 @@ function footerText(text: string): string {
     .replace(/\bof\s+(\d)\s+(\d)\b/g, 'of $1$2')
 }
 
+function pageFromFooterToken(raw: string, gluedOf: boolean, total: number): number | null {
+  const value = Number(raw)
+  if (!Number.isFinite(value)) return null
+  if (gluedOf && value > total && raw.endsWith('0')) {
+    const page = Number(raw.slice(0, -1))
+    return page >= 1 && page <= total ? page : null
+  }
+  return value >= 1 && value <= total ? value : null
+}
+
 function pageNumbers(text: string): { printed: number[]; total: number | null } {
   const printed: number[] = []
   let total: number | null = null
-  const pattern = /page\s+(?:(\d)0f|(\d+)\s+of)\s+(\d+)/gi
+  const pattern = /page\s+(\d+)\s*(0f|of)\s*(\d+)|page\s+(\d+)\s+of\s+(\d+)/gi
   for (const match of footerText(text).matchAll(pattern)) {
-    printed.push(Number(match[1] ?? match[2]))
-    total = Number(match[3])
+    const totalToken = match[3] ?? match[5]
+    const nextTotal = Number(totalToken)
+    if (!Number.isFinite(nextTotal) || nextTotal < 1) continue
+    total = nextTotal
+    const raw = match[1] ?? match[4]
+    const glued = Boolean(match[2])
+    const page = pageFromFooterToken(raw, glued, nextTotal)
+    if (page) printed.push(page)
   }
   return { printed, total }
 }
@@ -367,6 +383,7 @@ function splitAccounts(text: string): { lender: string; body: string; incomplete
 
   for (let index = 0; index < slice.length; index += 1) {
     const line = slice[index]
+    if (isPageFurnitureLine(line)) continue
     if (isSectionEnd(line)) {
       flush()
       break
@@ -445,8 +462,8 @@ function historicalEntries(block: string, prefix: string | null): { date: string
     section.push(lines[index])
   }
   const entries: { date: string; rate: string }[] = []
-  for (const match of section.join(' ').matchAll(/\b(20\d{2}-\d{2}-\d{2})\s*:?\s*([RIOM]\s*[0-9]|[0-9])\b/gi)) {
-    const raw = match[2].toUpperCase().replace(/\s+/g, '')
+  for (const match of section.join(' ').matchAll(/\b(20\d{2}-\d{2}-\d{2})\s*:?\s*([RIOM0]\s*[0-9]|[0-9])\b/gi)) {
+    const raw = match[2].toUpperCase().replace(/\s+/g, '').replace(/^0(?=\d)/, 'O')
     if (/^[RIOM][0-9]$/.test(raw)) entries.push({ date: match[1], rate: raw })
     else if (/^[0-9]$/.test(raw) && prefix) entries.push({ date: match[1], rate: `${prefix}${raw}` })
   }
@@ -454,9 +471,15 @@ function historicalEntries(block: string, prefix: string | null): { date: string
 }
 
 function paymentFromBlock(block: string, labeled: string | undefined): string | undefined {
-  if (labeled && /\$?\s*\d/.test(labeled)) return labeled
-  const match = block.match(/\bpayment\s*[:-]?\s*(\$\s*[\d,]+(?:\.\d{2})?)/i)
-  return match?.[1] ?? labeled
+  const immediate = block.match(/(?<!actual\s)payment\s*[:-]?\s*(\$?\s*[\d,]+(?:\.\d{2})?)/i)
+  if (immediate) return immediate[1]
+  if (labeled && /^\s*actual\b/i.test(labeled)) return undefined
+  if (labeled && /\$\s*\d/.test(labeled) && !/actual/i.test(labeled)) return labeled
+  return undefined
+}
+
+function isPageFurnitureLine(line: string): boolean {
+  return /page\s+\d+/i.test(line) || /credit\s+report/i.test(line) || /request\s+date/i.test(line)
 }
 
 export function parseEquifaxConsumerReport(rawText: string, confirmedScore?: number, scoreConfidence?: number): ParsedCreditReport {

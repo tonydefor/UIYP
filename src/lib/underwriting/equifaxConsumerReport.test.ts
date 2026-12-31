@@ -15,7 +15,7 @@ describe('Equifax consumer report layout', () => {
     const report = parseCreditReportInput(`${base}MAPLE RIDGE VISA
 Account Number ****4412
 Credit Limit High Credit $29,500 Balance $0
-Payment $40
+Payment $36
 Rating Code O1
 Narrative Bi-weekly payments.
 Rating Code Description Open account, paid as agreed.
@@ -42,13 +42,13 @@ Rating Code I1
     const report = parseCreditReportInput(`${base}MAPLE RIDGE VISA
 Account Number ****4412
 Balance $500
-Payment $40
+Payment $36
 Rating Code R1
 Narrative Bi-weekly payments.
 `)
-    expect(report.tradelines[0]?.paymentAmount).toBe(40)
+    expect(report.tradelines[0]?.paymentAmount).toBe(36)
     expect(report.tradelines[0]?.paymentFrequency).toBe('biweekly')
-    expect(report.tradelines[0]?.monthlyPayment).toBe(86.67)
+    expect(report.tradelines[0]?.monthlyPayment).toBe(78)
   })
 
   it('leaves a paid zero-balance account out of monthly debts by default', () => {
@@ -56,7 +56,7 @@ Narrative Bi-weekly payments.
 Account Number ****4412
 Balance $0
 Closed 2025-01-01
-Payment $40
+Payment $36
 Rating Code O1
 Narrative Paid as agreed. Monthly payments.
 `)
@@ -70,13 +70,13 @@ Narrative Paid as agreed. Monthly payments.
     const report = parseCreditReportInput(`${base}MAPLE RIDGE VISA
 Account Number ****4412
 Balance $0
-Payment $40
+Payment $36
 Rating Code O1
-First Delinquency 2021-05-28
-Historical Delinquencies (Date:Rate) 2021-05-28:O9
+First Delinquency 2018-06-19
+Historical Delinquencies (Date:Rate) 2018-06-19:O9
 `)
-    expect(report.tradelines[0]?.firstDelinquency).toBe('2021-05-28')
-    expect(report.tradelines[0]?.historicalDelinquencies).toEqual([{ date: '2021-05-28', rate: 'O9' }])
+    expect(report.tradelines[0]?.firstDelinquency).toBe('2018-06-19')
+    expect(report.tradelines[0]?.historicalDelinquencies).toEqual([{ date: '2018-06-19', rate: 'O9' }])
     expect(report.tradelines[0]?.late30Count).toBeNull()
     expect(report.tradelines[0]?.late90Count).toBeNull()
   })
@@ -141,13 +141,13 @@ Amount $18,000 VIN 1HGCM82633A000000
   })
 
   it('redacts phones, SIN, birth date, address, account numbers, and member numbers', () => {
-    const redacted = redactCreditText(`Phone 416-555-0100
+    const redacted = redactCreditText(`Phone 416-555-0177
 SIN 123-456-789
 Birth Date 1990-01-15
 Address 100 SAMPLE STREET TORONTO ON
 Account Number ****4412
 Member Number 998877`)
-    expect(redacted.text).not.toContain('416-555-0100')
+    expect(redacted.text).not.toContain('416-555-0177')
     expect(redacted.text).not.toContain('123-456-789')
     expect(redacted.text).not.toContain('1990-01-15')
     expect(redacted.text).not.toContain('100 SAMPLE')
@@ -173,10 +173,10 @@ Association Code Individual
 : Account Number ****3333
 Member Number 4444
 Balance $900
-Payment $40
+Payment $36
 Rating Code I9
 Association Code Individual
-Historical Delinquencies (Date:Rate) 2021-05-28:I9
+Historical Delinquencies (Date:Rate) 2018-06-19:I9
 `)
     expect(report.tradelines.map((item) => item.lender)).toEqual(['ACME VISA', 'ACME MOBILITY'])
     expect(report.tradelines[0]?.historicalDelinquencies ?? []).toEqual([])
@@ -303,9 +303,9 @@ Account Review This account has been reviewed over a 24 month period
 | ACME CARD SERVICES
 ACCOUNE Number ****123 Member Number X Phone X
 Balance $900
-Payment $40
+Payment $36
 Rating Code I9
-Historical Delinquencies (Date:Rate) 2021-05-28:I9
+Historical Delinquencies (Date:Rate) 2018-06-19:I9
 Account Review This account has been reviewed overa2omonthperiod
 ~ AoCD |
 : Account Number ****456 Member Number Y Phone Y !
@@ -352,7 +352,7 @@ Balance $100
 Payment $10
 Rating Code R1
 Balance $900
-Payment $40
+Payment $36
 Rating Code I9
 `)
     expect(report.tradelines.length).toBeGreaterThan(1)
@@ -430,20 +430,114 @@ No late payments.
     expect(report.tradelines[0]?.ratingCode.raw).toBe('I1')
   })
 
-  it('reads a paid-off mortgage payment written as Payment $1,829 Monthly', () => {
+  it('reads a paid-off mortgage payment written beside Monthly', () => {
     const report = parseCreditReportInput(`EQUIFAX Credit Report
 Accounts
 NORTHSTAR MORTGAGE
 Account Number ****9900
-High Credit $240,000 Balance $0
-Closed 2024-06-01
-Payment $1,829 Monthly
+High Credit $180,000 Balance $0
+Closed 2023-04-12
+Payment $1,240 Monthly
 Rating Code M1
 Rating Code Description Mortgage account, paid as agreed.
 `)
-    expect(report.tradelines[0]?.paymentAmount).toBe(1829)
-    expect(report.tradelines[0]?.monthlyPayment).toBe(1829)
+    expect(report.tradelines[0]?.paymentAmount).toBe(1240)
+    expect(report.tradelines[0]?.monthlyPayment).toBe(1240)
     expect(report.tradelines[0]?.selectedByDefault).toBe(false)
+  })
+
+  it('reads glued and junk-prefixed page footers without flagging a present page', () => {
+    const report = parseCreditReportInput(`EQUIFAX Credit Report
+Accounts
+MAPLE RIDGE CARD
+Account Number ****2201
+Member Number 55AA1001
+Association Code Individual
+Balance $180
+Payment $22
+Rating Code R1
+Page 1 of 12
+Page 2 of 12
+2 Page 30f 12
+Page 4 of 12
+ECE Page 5 of 12
+Page 6 of 12
+Ei Page 7 of 12
+Page 8 of 12
+br Page 9 of 12
+Page 100f 12
+Page 11 of 12
+Page 12 of 12
+`)
+    expect(report.missingPages).toEqual([])
+  })
+
+  it('normalizes zero-prefixed history rates on one delinquencies line', () => {
+    const report = parseCreditReportInput(`EQUIFAX Credit Report
+Accounts
+NORTHLINE PHONE
+Account Number ****3302
+Member Number 66BB2002
+Association Code Individual
+Balance $90
+Payment $18
+Rating Code O1
+Historical Delinquencies (Date:Rate) 2019-08-14:09 2019-07-14:03
+`)
+    expect(report.tradelines[0]?.historicalDelinquencies).toEqual([
+      { date: '2019-08-14', rate: 'O9' },
+      { date: '2019-07-14', rate: 'O3' },
+    ])
+  })
+
+  it('does not treat Actual Payment as the Payment amount', () => {
+    const report = parseCreditReportInput(`EQUIFAX Credit Report
+Accounts
+MAPLE RIDGE CARD
+Account Number ****2201
+Member Number 55AA1001
+Association Code Individual
+Balance $180
+| Payment Actual Payment $28 Association Code Individual |
+Rating Code R1
+`)
+    expect(report.tradelines[0]?.paymentAmount).toBeNull()
+    expect(report.tradelines[0]?.monthlyPayment).toBeNull()
+  })
+
+  it('keeps a mortgage payment and rating with the account across a page break', () => {
+    const report = parseCreditReportInput(`EQUIFAX Credit Report
+Accounts
+NORTHSTAR HOME LOAN
+Account Number ****4403
+Member Number 77CC3003
+Association Code Joint
+Opened 2017-02-11 Closed 2023-09-04
+Past Due Written Off First Delinquency
+2 Page 30f 11
+
+EQUIFAX' E) Credit Report Request Date 2023-09-18
+| Payment $1,475 Actual Payment Association Code Joint |
+| Date of Account 2023-08-02 Rating Code M1 |
+| Narrative Account paid, Mortgage ]
+`)
+    expect(report.tradelines).toHaveLength(1)
+    expect(report.tradelines[0]?.lender).toBe('NORTHSTAR HOME LOAN')
+    expect(report.tradelines[0]?.paymentAmount).toBe(1475)
+    expect(report.tradelines[0]?.ratingCode.raw).toBe('M1')
+  })
+
+  it('redacts garbled account tokens, alphanumeric member numbers, and dashed phones', () => {
+    const redacted = redactCreditText(`| Account Number **###iiii123 Member Number 84CD21906 Phone 416-555-0144 :
+| Xxx Xxx ******123 Xxx Xxx 6721K44018 Xxx 905-555-0166 |
+Opened 2017-02-11 Balance $180`)
+    expect(redacted.text).not.toContain('iiii123')
+    expect(redacted.text).not.toContain('84CD21906')
+    expect(redacted.text).not.toContain('6721K44018')
+    expect(redacted.text).not.toContain('416-555-0144')
+    expect(redacted.text).not.toContain('905-555-0166')
+    expect(redacted.text).toContain('2017-02-11')
+    expect(redacted.text).toContain('$180')
   })
 
   it('attaches dated history rows listed under Account History', () => {
@@ -455,15 +549,15 @@ Balance $200
 Payment $25
 Rating Code O1
 Account History
-2021-05-28 O9
-2021-04-28 O9
-2021-03-28 O4
+2018-06-19 O9
+2018-05-19 O9
+2018-04-19 O4
 Account Review This account has been reviewed over a 24 month period
 `)
     expect(report.tradelines[0]?.historicalDelinquencies).toEqual([
-      { date: '2021-05-28', rate: 'O9' },
-      { date: '2021-04-28', rate: 'O9' },
-      { date: '2021-03-28', rate: 'O4' },
+      { date: '2018-06-19', rate: 'O9' },
+      { date: '2018-05-19', rate: 'O9' },
+      { date: '2018-04-19', rate: 'O4' },
     ])
   })
 
@@ -557,12 +651,12 @@ Accounts
 MAPLE RIDGE VISA
 Account Number ****4412
 Balance $0
-Payment $40
+Payment $36
 Rating Code I1
 Last Payment 2016-08-22 I
-Historical Delinquencies (Date:Rate) 2021-05-28:9
+Historical Delinquencies (Date:Rate) 2018-06-19:9
 `)
-    expect(report.tradelines[0]?.historicalDelinquencies).toEqual([{ date: '2021-05-28', rate: 'I9' }])
+    expect(report.tradelines[0]?.historicalDelinquencies).toEqual([{ date: '2018-06-19', rate: 'I9' }])
     expect(report.tradelines[0]?.historicalDelinquencies?.some((entry) => entry.date === '2016-08-22')).toBe(false)
   })
 
@@ -579,7 +673,7 @@ This account has been reviewed over a 24 month period
 CEDAR POINT AUTO
 Account Number ****7781
 Balance $900
-Payment $40
+Payment $36
 Rating Code I1
 Account Review
 This account has been reviewed overa2omonthperiod
