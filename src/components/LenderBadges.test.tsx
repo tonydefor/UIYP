@@ -52,6 +52,21 @@ describe('lender logos and disclaimer', () => {
     expect(container.textContent).toContain(LOGO_DISCLAIMER)
   })
 
+  it('keeps both marks for the combined RFA and Community Trust row inside one tile', () => {
+    act(() => {
+      root.render(<LenderBadgeRow tier="B" />)
+    })
+    const tile = Array.from(container.querySelectorAll('.institution-tile')).find((node) =>
+      node.textContent?.includes('RFA / Community Trust'),
+    )
+    const images = Array.from(tile?.querySelectorAll('img') ?? [])
+    expect(images.map((image) => image.getAttribute('src'))).toEqual([
+      '/institutions/rfa.svg',
+      '/institutions/community-trust.png',
+    ])
+    expect(images.every((image) => image.className.includes('max-w-full'))).toBe(true)
+  })
+
   it('shows the disclaimer on the underwriter tiers, overview, and printable report', () => {
     const input = SAMPLE_PRESETS.find((preset) => preset.id === 'toronto-ftb')!.input
     const report = buildUnderwritingReport(input)

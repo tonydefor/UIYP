@@ -13,16 +13,16 @@ export function LenderLogoDisclaimer({ className = '' }: { className?: string })
 export function LenderMonogram({ lender }: { lender: IllustrativeLender; tier?: LenderTierId }) {
   const logos = lender.logos
   return (
-    <span className="institution-tile flex h-full min-h-[104px] w-full flex-col items-center justify-center gap-2 rounded-[10px] border border-[#e2e8f0] bg-white px-2 py-3 text-center">
+    <span className="institution-tile flex h-full min-h-[104px] w-full min-w-0 flex-col items-center justify-center gap-2 overflow-hidden rounded-[10px] border border-[#e2e8f0] bg-white px-2 py-3 text-center">
       {logos.length > 0 ? (
-        <span className="flex h-10 w-full items-center justify-center gap-1.5">
+        <span className={`flex w-full items-center justify-center ${logos.length > 1 ? 'h-12 flex-col gap-1' : 'h-10'}`}>
           {logos.map((logo) => (
             <img
               key={logo.path}
               src={logo.path}
               alt={logo.alt}
               title={lender.displayName}
-              className="institution-logo max-h-10 w-auto max-w-full object-contain"
+              className={`institution-logo w-auto max-w-full object-contain ${logos.length > 1 ? 'max-h-5' : 'max-h-10'}`}
             />
           ))}
         </span>
