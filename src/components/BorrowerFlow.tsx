@@ -11,6 +11,7 @@ import { exampleTierForFits } from '../lib/underwriting/lenderDirectory'
 import { detailsMissingMessage } from '../lib/caseReady'
 import { collectionReportNote } from '../lib/underwriting/creditReport'
 import { SAMPLE_PRESETS } from '../lib/underwriting/presets'
+import { BENCHMARK_RULES_EFFECTIVE_DATE } from '../lib/underwriting/constants'
 import type { ApprovalCondition } from '../lib/underwriting/approvalConditions'
 import type {
   MortgagePurpose,
@@ -370,6 +371,36 @@ function DetailsStep({
             <NumberField id="borrower-rate" label="Example rate" suffix="%" step={0.01} hint="Example rate only. Your lender’s rate may differ." value={ratePercent(product.contractAnnualRate)} onChange={(percent) => onChange({ ...input, product: { ...product, contractAnnualRate: percent / 100 } })} />
             <NumberField id="borrower-amort" label="Years to pay it off" value={product.amortizationYears} onChange={(amortizationYears) => onChange({ ...input, product: { ...product, amortizationYears } })} />
             <SelectField<ProvinceCode> id="borrower-province" label="Province" value={input.closingCosts.province} onChange={(province) => onChange({ ...input, closingCosts: { ...input.closingCosts, province } })} options={PROVINCE_OPTIONS} />
+            {product.purpose === 'purchase' ? (
+              <>
+                <label className="flex items-start gap-2 rounded-[10px] border border-[#cbd5e1] px-3 py-2 text-[13px]">
+                  <input id="borrower-ftb" className="mt-1" type="checkbox" checked={input.closingCosts.isFirstTimeBuyer} onChange={(event) => onChange({ ...input, closingCosts: { ...input.closingCosts, isFirstTimeBuyer: event.target.checked } })} />
+                  <span>I am a first-time buyer</span>
+                </label>
+                <label className="flex items-start gap-2 rounded-[10px] border border-[#cbd5e1] px-3 py-2 text-[13px]">
+                  <input id="borrower-new-build" className="mt-1" type="checkbox" checked={input.closingCosts.isNewBuild === true} onChange={(event) => onChange({ ...input, closingCosts: { ...input.closingCosts, isNewBuild: event.target.checked } })} />
+                  <span>This is a newly built home</span>
+                </label>
+              </>
+            ) : null}
+            {product.purpose === 'purchase' && input.closingCosts.province === 'ON' ? (
+              <label className="flex items-start gap-2 rounded-[10px] border border-[#cbd5e1] px-3 py-2 text-[13px]">
+                <input id="borrower-toronto" className="mt-1" type="checkbox" checked={input.closingCosts.isToronto} onChange={(event) => onChange({ ...input, closingCosts: { ...input.closingCosts, isToronto: event.target.checked } })} />
+                <span>The home is in Toronto</span>
+              </label>
+            ) : null}
+            {product.purpose === 'purchase' && input.closingCosts.isToronto ? (
+              <SelectField<'single_family' | 'other'>
+                id="borrower-toronto-kind"
+                label="Toronto property type"
+                value={input.closingCosts.torontoPropertyKind ?? 'single_family'}
+                onChange={(torontoPropertyKind) => onChange({ ...input, closingCosts: { ...input.closingCosts, torontoPropertyKind } })}
+                options={[
+                  { value: 'single_family', label: 'House with 1 or 2 units' },
+                  { value: 'other', label: 'Condo or other home' },
+                ]}
+              />
+            ) : null}
           </>
         ) : null}
         {product.product === 'heloc' ? (
@@ -458,9 +489,9 @@ function ResultStep({
     B: report.tiers.find((tier) => tier.tier === 'B')?.fit ?? 'not_applicable',
     C: report.tiers.find((tier) => tier.tier === 'C')?.fit ?? 'not_applicable',
   })
-  const tone = verdict.headline === 'You are likely approved' ? 'bg-[#f0fdf4]' : verdict.headline === 'Not likely approved yet' ? 'bg-[#fef2f2]' : 'bg-[#fffbeb]'
-  const badge = verdict.headline === 'You are likely approved' ? 'Likely approved' : verdict.headline === 'Not likely approved yet' ? 'Not likely approved' : 'Alternative lenders'
-  const badgeTone = verdict.headline === 'You are likely approved' ? 'bg-white text-[#166534]' : verdict.headline === 'Not likely approved yet' ? 'bg-white text-[#991b1b]' : 'bg-white text-[#854d0e]'
+  const tone = verdict.headline === 'You likely fit major bank guidelines' ? 'bg-[#f0fdf4]' : verdict.headline === 'Not a fit yet' ? 'bg-[#fef2f2]' : 'bg-[#fffbeb]'
+  const badge = verdict.headline === 'You likely fit major bank guidelines' ? 'Major bank guidelines' : verdict.headline === 'Not a fit yet' ? 'Not a fit yet' : verdict.headline === 'You may fit private lender guidelines' ? 'Private lenders' : 'Alternative lenders'
+  const badgeTone = verdict.headline === 'You likely fit major bank guidelines' ? 'bg-white text-[#166534]' : verdict.headline === 'Not a fit yet' ? 'bg-white text-[#991b1b]' : 'bg-white text-[#854d0e]'
   const collections = report.input.creditCollections ?? []
   const [showAllDocuments, setShowAllDocuments] = useState(false)
   const visibleConditions = showAllDocuments ? conditions : conditions.slice(0, 4)
@@ -474,6 +505,14 @@ function ResultStep({
         <p className={`inline-flex rounded-[20px] px-[10px] py-[5px] text-[13px] font-semibold ${badgeTone}`}>{badge}</p>
         <h2 className="mt-3 text-[32px] font-bold leading-[37px] text-[#0f2d5c] sm:text-[52px] sm:leading-[58px]">{verdict.headline}</h2>
         <p className="mt-3 text-[13px] text-[#475569]">{BORROWER_RESULT_NOTE}</p>
+        <p className="mt-2 text-[13px] text-[#475569]" data-testid="rules-as-of">Rules as of {BENCHMARK_RULES_EFFECTIVE_DATE}</p>
+        {verdict.reasons.length > 0 ? (
+          <ul className="mt-3 list-disc space-y-1 pl-5 text-[13px] text-[#0f2d5c]" data-testid="verdict-reasons">
+            {verdict.reasons.map((reason) => (
+              <li key={reason}>{reason}</li>
+            ))}
+          </ul>
+        ) : null}
       </section>
       <dl className="grid gap-3 rounded-[16px] border border-[#cbd5e1] p-5 sm:grid-cols-3">
         {cards.map((card) => (

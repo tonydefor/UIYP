@@ -216,12 +216,26 @@ export type TierRatioSnapshot = {
 
 export type ProvinceCode = 'ON' | 'BC' | 'AB' | 'QC' | 'MB' | 'SK' | 'NS' | 'NB' | 'NL' | 'PE'
 
+export type TorontoPropertyKind = 'single_family' | 'other'
+
 export type ClosingCostInputs = {
   province: ProvinceCode
   isToronto: boolean
   isFirstTimeBuyer: boolean
+  /** Default false. 30-year insured mortgages need a first-time buyer or a new build. */
+  isNewBuild: boolean
+  /** Toronto luxury MLTT brackets apply only to one- or two-unit single-family homes. */
+  torontoPropertyKind: TorontoPropertyKind
   legalAndTitle: number
   appraisalAndInspection: number
+}
+
+export type CreditFileFlags = {
+  openCollection: boolean
+  severeRating: boolean
+  pastDue: boolean
+  late90Last24Months: boolean
+  reasons: string[]
 }
 
 export type LandTransferTaxBreakdown = {
@@ -315,6 +329,8 @@ export type UnderwritingInput = {
   collateral?: CollateralAsset[]
   /** Collections seen on an imported credit file. Kept even when left out of monthly debts. */
   creditCollections?: { lender: string; balance: number | null; rating: string | null }[]
+  /** Derogatory credit-file flags used to keep A-tier fit honest. */
+  creditFileFlags?: CreditFileFlags
 }
 
 export type StressTestSummary = {

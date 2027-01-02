@@ -9,7 +9,13 @@ import {
 import { downPaymentMeetsMinimum, loanToValuePercent, minimumDownPayment } from './downPayment'
 import { availableHelocRoom, combinedSecuredLtvPercent, helocLtvPercent } from './heloc'
 import { employmentBenchmarkNote } from './income'
-import { cmhcPremiumAmount, cmhcPremiumRate, insuredPrincipal, isInsurableLtv } from './insurance'
+import {
+  cmhcPremiumAmount,
+  cmhcPremiumRate,
+  insuredAmortizationAllowed,
+  insuredPrincipal,
+  isInsurableLtv,
+} from './insurance'
 import { monthlyMortgagePayment, roundCents } from './mortgageMath'
 import { qualifyingAnnualRate, stressTestFloorApplied } from './rates'
 import {
@@ -60,6 +66,26 @@ function purchaseLoanAmount(propertyValue: number, downPayment: number): number 
   return Math.max(0, propertyValue - Math.max(0, downPayment))
 }
 
+function creditFileReasons(input: UnderwritingInput): string[] {
+  const flags = input.creditFileFlags
+  const reasons = [...(flags?.reasons ?? [])]
+  const openCollection =
+    flags?.openCollection === true || (input.creditCollections ?? []).some((item) => (item.balance ?? 0) > 0)
+  if (openCollection && !reasons.some((reason) => /collection/i.test(reason))) {
+    reasons.push('There is an open collection on the credit file.')
+  }
+  if (flags?.severeRating && !reasons.some((reason) => /rated 7, 8, or 9/i.test(reason))) {
+    reasons.push('An account is rated 7, 8, or 9, which is outside major bank guidelines.')
+  }
+  if (flags?.pastDue && !reasons.some((reason) => /past-due/i.test(reason))) {
+    reasons.push('An account has a past-due amount.')
+  }
+  if (flags?.late90Last24Months && !reasons.some((reason) => /90/.test(reason))) {
+    reasons.push('There is a 90-day or worse late payment in the last 24 months.')
+  }
+  return reasons
+}
+
 function existingMortgageQualifyingPayment(
   balance: number,
   contractRate: number,
@@ -94,6 +120,19 @@ function buildWarnings(input: UnderwritingInput, equity: EquityBreakdown, ratios
     }
     if (property.propertyValue >= INSURED_PURCHASE_PRICE_CAP && (equity.ltvPercent ?? 0) > 80) {
       warnings.push('Purchases of $1,500,000 or more need at least 20% down and are treated as uninsured.')
+    }
+    if (
+      product.amortizationYears > 25 &&
+      (equity.ltvPercent ?? 0) > 80 &&
+      !insuredAmortizationAllowed(
+        product.amortizationYears,
+        input.closingCosts.isFirstTimeBuyer,
+        input.closingCosts.isNewBuild === true,
+      )
+    ) {
+      warnings.push(
+        'A 30-year insured mortgage is only available to a first-time buyer or for a new build. This file is treated as uninsured.',
+      )
     }
   }
 
@@ -159,11 +198,16 @@ export function buildUnderwritingReport(
         ltvPercent !== null &&
         isInsurableLtv(ltvPercent) &&
         property.propertyValue < INSURED_PURCHASE_PRICE_CAP &&
-        minDownMet
+        minDownMet &&
+        insuredAmortizationAllowed(
+          amortizationYears,
+          input.closingCosts.isFirstTimeBuyer,
+          input.closingCosts.isNewBuild === true,
+        )
       if (canInsure && ltvPercent !== null) {
-        cmhcRate = cmhcPremiumRate(ltvPercent)
-        cmhcAmount = cmhcPremiumAmount(loanAmount, ltvPercent)
-        principalForPayment = insuredPrincipal(loanAmount, ltvPercent)
+        cmhcRate = cmhcPremiumRate(ltvPercent, amortizationYears)
+        cmhcAmount = cmhcPremiumAmount(loanAmount, ltvPercent, amortizationYears)
+        principalForPayment = insuredPrincipal(loanAmount, ltvPercent, amortizationYears)
       } else {
         principalForPayment = loanAmount
       }
@@ -418,6 +462,7 @@ export function buildUnderwritingReport(
         vehicleAgeYears: consumerCredit?.vehicleAgeYears ?? null,
         standaloneAnnualIncome: incomeBreakdown.aTierAnnualIncome - incomeBreakdown.coSignerIncome,
         programCap: consumerCredit?.programCap ?? null,
+        creditFileReasons: creditFileReasons(input),
       }, provider)
     : scoreLenderTiers({
     product,
@@ -447,6 +492,15 @@ export function buildUnderwritingReport(
       borrower.employmentStatus === 'self_employed' &&
       input.selfEmployed.noaYear1Net > 0 &&
       input.selfEmployed.noaYear2Net > 0,
+    creditFileReasons: creditFileReasons(input),
+    amortizationYears: product.product === 'mortgage' ? product.amortizationYears : 25,
+    insuredAmortizationAllowed:
+      product.product !== 'mortgage' ||
+      insuredAmortizationAllowed(
+        product.amortizationYears,
+        input.closingCosts.isFirstTimeBuyer,
+        input.closingCosts.isNewBuild === true,
+      ),
   }, provider)
 
   const beforeDebts = (input.debts ?? []).map((item) => ({ ...item, paidOut: false, payoutFunding: null }))

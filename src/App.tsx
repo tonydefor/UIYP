@@ -33,6 +33,7 @@ import {
   createSavedScenario,
   defaultScenarioName,
   formatBrokerSummaryText,
+  clearSavedScenarios,
   loadSavedScenarios,
   persistSavedScenarios,
   serializeScenarioExport,
@@ -114,6 +115,10 @@ export default function App() {
   const canCompare = savedScenarios.length >= 1
 
   useEffect(() => {
+    if (savedScenarios.length === 0) {
+      clearSavedScenarios()
+      return
+    }
     persistSavedScenarios(savedScenarios)
   }, [savedScenarios])
 
@@ -176,6 +181,15 @@ export default function App() {
     setInput(DEFAULT_INPUT)
     setScenarioName(defaultScenarioName(DEFAULT_INPUT))
     resetWhatIf()
+    if (savedScenarios.length > 0 && window.confirm('Delete saved scenarios on this device too?')) {
+      clearSavedScenarios()
+      setSavedScenarios([])
+    }
+  }
+
+  function deleteSavedData() {
+    clearSavedScenarios()
+    setSavedScenarios([])
   }
 
   function applyLever(lever: TierUnlockLever) {
@@ -522,6 +536,7 @@ export default function App() {
                   onToggleCompare={() => setCompareOpen((open) => !open)}
                   onToggleLive={setIncludeLive}
                   onOpenReport={openBrokerReport}
+                  onClearSavedData={deleteSavedData}
                 />
                 {compareOpen ? <ScenarioComparison comparison={comparison} /> : null}
               </div>

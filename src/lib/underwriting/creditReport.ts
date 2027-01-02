@@ -107,17 +107,52 @@ type RawTradeline = {
 
 const EMPTY_RATING: CreditRatingCode = { raw: null, prefix: null, rating: null }
 
-export function redactSin(text: string): { text: string; redacted: boolean } {
-  const pattern = /\b(?:SIN\s*[:#]?\s*)?\d{3}[-\s]\d{3}[-\s]\d{3}\b|\bSIN\s*[:#]?\s*\d{9}\b/gi
-  const redacted = pattern.test(text)
-  pattern.lastIndex = 0
-  return {
-    text: text.replace(pattern, '[SIN redacted]'),
-    redacted,
+function sinLuhnValid(digits: string): boolean {
+  if (!/^\d{9}$/.test(digits)) {
+    return false
   }
+  let sum = 0
+  for (let index = 0; index < 9; index += 1) {
+    let value = Number(digits[index])
+    if (index % 2 === 1) {
+      value *= 2
+      if (value > 9) {
+        value -= 9
+      }
+    }
+    sum += value
+  }
+  return sum % 10 === 0
 }
 
-export function redactCreditText(text: string): { text: string; redacted: boolean } {
+function nearbyAccountLabel(text: string, offset: number): boolean {
+  return /(?:account|member)\s*(?:number|no\.?|#)?\s*[:#]?\s*$/i.test(text.slice(Math.max(0, offset - 28), offset))
+}
+
+export function redactSin(text: string): { text: string; redacted: boolean } {
+  let redacted = false
+  let next = text.replace(
+    /\b(?:SIN|social insurance(?: number)?)\s*[:#]?\s*(?:\d{3}[-.\s]?\d{3}[-.\s]?\d{3}|\d{9})\b/gi,
+    () => {
+      redacted = true
+      return '[SIN redacted]'
+    },
+  )
+  next = next.replace(/\b\d{3}[-.\s]\d{3}[-.\s]\d{3}\b/g, () => {
+    redacted = true
+    return '[SIN redacted]'
+  })
+  next = next.replace(/\b\d{9}\b/g, (match, offset: number, source: string) => {
+    if (!sinLuhnValid(match) || nearbyAccountLabel(source, offset)) {
+      return match
+    }
+    redacted = true
+    return '[SIN redacted]'
+  })
+  return { text: next, redacted }
+}
+
+export function redactCreditText(text: string): { text: string; redacted: boolean; sinRedacted: boolean } {
   const sin = redactSin(text)
   let next = sin.text
   const before = next
@@ -137,8 +172,8 @@ export function redactCreditText(text: string): { text: string; redacted: boolea
   next = next.replace(/\b(?=[A-Za-z0-9]{8,12}\b)(?=[A-Za-z0-9]*[A-Za-z])(?=(?:[A-Za-z0-9]*\d){6})[A-Za-z0-9]+\b/g, '[id redacted]')
   next = next.replace(/(?:\*|x|X|¥|\+|#){2,}[\d¥*xX+#-]{2,}/g, '[account redacted]')
   next = next.replace(/\b(?:sin|social insurance number)\b[^\n]*/gi, 'SIN [redacted]')
-  next = next.replace(/\b\d{3}[-\s]\d{3}[-\s]\d{3}\b/g, '[SIN redacted]')
-  return { text: next, redacted: sin.redacted || next !== before }
+  next = next.replace(/\b\d{3}[-.\s]\d{3}[-.\s]\d{3}\b/g, '[SIN redacted]')
+  return { text: next, redacted: sin.redacted || next !== before, sinRedacted: sin.redacted }
 }
 
 export function parseRatingCode(value: unknown): CreditRatingCode {
@@ -662,6 +697,7 @@ function parseTabularReport(rawText: string): ParsedCreditReport | null {
   const late90At = indexOf(['90'])
   const historyAt = indexOf(['history'])
   const ratingAt = indexOf(['rating'])
+  const statusAt = indexOf(['status'])
   if (creditorAt < 0 || balanceAt < 0) {
     return null
   }
@@ -688,7 +724,7 @@ function parseTabularReport(rawText: string): ParsedCreditReport | null {
         late90Count: cell(late90At) || undefined,
         paymentHistory: cell(historyAt) || undefined,
         ratingCode: cell(ratingAt) || undefined,
-        status: cell(ratingAt) || cell(typeAt),
+        status: cell(statusAt) || cell(ratingAt) || cell(typeAt),
       },
       tradelines.length,
       warnings,
@@ -879,6 +915,7 @@ function parseSpacedTable(rawText: string): RawTradeline[] {
   const paymentAt = indexOf(['payment'])
   const pastDueAt = indexOf(['past due', 'past-due'])
   const ratingAt = indexOf(['rating'])
+  const statusAt = indexOf(['status'])
   if (creditorAt < 0 || balanceAt < 0) {
     return []
   }
@@ -897,7 +934,7 @@ function parseSpacedTable(rawText: string): RawTradeline[] {
       monthlyPayment: cell(paymentAt) || undefined,
       pastDueAmount: cell(pastDueAt) || undefined,
       ratingCode: cell(ratingAt) || undefined,
-      status: cell(ratingAt) || cell(typeAt),
+      status: cell(statusAt) || cell(ratingAt) || cell(typeAt),
     })
   }
   return rows
@@ -1050,7 +1087,7 @@ export function parseCreditReportInput(rawText: string, confirmedScore?: number,
     parsed.warnings = ['The accounts could not be read clearly. Enter the debts yourself.']
   }
   const warnings = summarizeImportWarnings(parsed.warnings, parsed.tradelines.length)
-  if (redacted.redacted) warnings.push('A Social Insurance Number was found and removed. It was not stored or shown.')
+  if (redacted.sinRedacted) warnings.push('A Social Insurance Number was found and removed. It was not stored or shown.')
   return { ...parsed, warnings }
 }
 
@@ -1071,6 +1108,69 @@ export function selectedTradelineMonthlyDebt(report: ParsedCreditReport, selecte
       .filter((item) => selectedTradelineIds.includes(item.id) && item.type !== 'mortgage')
       .reduce((sum, item) => sum + (item.monthlyPayment ?? 0), 0),
   )
+}
+
+function monthsBetween(later: string, earlier: string): number | null {
+  const end = Date.parse(later)
+  const start = Date.parse(earlier)
+  if (!Number.isFinite(end) || !Number.isFinite(start)) {
+    return null
+  }
+  return (end - start) / (1000 * 60 * 60 * 24 * 30.4375)
+}
+
+function late90InLast24Months(item: CreditTradeline, reportDate: string): boolean {
+  if ((item.late90Count ?? 0) > 0 || item.status === 'late_90_plus') {
+    return true
+  }
+  return (item.historicalDelinquencies ?? []).some((entry) => {
+    if (!entry.rate.endsWith('9')) {
+      return false
+    }
+    const months = monthsBetween(reportDate || new Date().toISOString().slice(0, 10), entry.date)
+    return months === null || months <= 24
+  })
+}
+
+export function creditFileFlagsFromReport(report: ParsedCreditReport): {
+  openCollection: boolean
+  severeRating: boolean
+  pastDue: boolean
+  late90Last24Months: boolean
+  reasons: string[]
+} {
+  let openCollection = false
+  let severeRating = false
+  let pastDue = false
+  let late90Last24Months = false
+  for (const item of report.tradelines) {
+    if ((item.status === 'collection' || item.ratingCode.rating === 9) && (item.balance ?? 0) > 0) {
+      openCollection = true
+    }
+    if ((item.ratingCode.rating ?? 0) >= 7) {
+      severeRating = true
+    }
+    if ((item.pastDueAmount ?? 0) > 0) {
+      pastDue = true
+    }
+    if (late90InLast24Months(item, report.reportDate)) {
+      late90Last24Months = true
+    }
+  }
+  const reasons: string[] = []
+  if (openCollection) {
+    reasons.push('There is an open collection on the credit file.')
+  }
+  if (severeRating) {
+    reasons.push('An account is rated 7, 8, or 9, which is outside major bank guidelines.')
+  }
+  if (pastDue) {
+    reasons.push('An account has a past-due amount.')
+  }
+  if (late90Last24Months) {
+    reasons.push('There is a 90-day or worse late payment in the last 24 months.')
+  }
+  return { openCollection, severeRating, pastDue, late90Last24Months, reasons }
 }
 
 export function applyCreditReportToProfile(
@@ -1105,6 +1205,7 @@ export function applyCreditReportToProfile(
       balance: item.balance,
       rating: item.ratingCode.raw,
     }))
+  next.creditFileFlags = creditFileFlagsFromReport(report)
   const imported: DebtItem[] = report.tradelines
     .filter((item) => selectedTradelineIds.includes(item.id))
     .map((item) => ({

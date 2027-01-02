@@ -59,6 +59,8 @@ export function defaultClosingCosts(
     province: 'ON',
     isToronto: false,
     isFirstTimeBuyer: false,
+    isNewBuild: false,
+    torontoPropertyKind: 'single_family',
     ...defaultClosingCostFees(product),
     ...overrides,
   }
@@ -81,5 +83,7 @@ export function withProductClosingFeeDefaults(
     isToronto: nextProduct.product === 'mortgage' && nextProduct.purpose === 'purchase' ? current.isToronto : false,
     isFirstTimeBuyer:
       nextProduct.product === 'mortgage' && nextProduct.purpose === 'purchase' ? current.isFirstTimeBuyer : false,
+    isNewBuild:
+      nextProduct.product === 'mortgage' && nextProduct.purpose === 'purchase' ? current.isNewBuild === true : false,
   }
 }

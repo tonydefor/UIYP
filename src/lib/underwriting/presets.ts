@@ -69,7 +69,7 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
           contractAnnualRate: 0.0489,
           amortizationYears: 25,
         },
-        { province: 'ON', isToronto: true, isFirstTimeBuyer: true },
+        { province: 'ON', isToronto: true, isFirstTimeBuyer: true, torontoPropertyKind: 'other' },
       ),
     },
   },

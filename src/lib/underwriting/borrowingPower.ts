@@ -14,7 +14,7 @@ import {
   minimumDownPayment,
 } from './downPayment'
 import { availableHelocRoom } from './heloc'
-import { insuredPrincipal, isInsurableLtv } from './insurance'
+import { insuredAmortizationAllowed, insuredPrincipal, isInsurableLtv } from './insurance'
 import { monthlyMortgagePayment, principalFromMonthlyPayment, roundCents } from './mortgageMath'
 import { qualifyingAnnualRate } from './rates'
 import { effectiveCreditScore, mortgagePrimaryCreditCaveat, mortgagePrimaryCreditCaveatNote } from './coSigner'
@@ -153,13 +153,25 @@ function notApplicable(tier: LenderTierId, reason: string): TierBorrowingPower {
   }
 }
 
-function purchasePrincipal(loanAmount: number, price: number, allowInsured: boolean): number {
+function purchaseInsuredAllowed(input: UnderwritingInput): boolean {
+  if (input.product.product !== 'mortgage') {
+    return false
+  }
+  return insuredAmortizationAllowed(
+    input.product.amortizationYears,
+    input.closingCosts.isFirstTimeBuyer,
+    input.closingCosts.isNewBuild === true,
+  )
+}
+
+function purchasePrincipal(loanAmount: number, price: number, allowInsured: boolean, input: UnderwritingInput): number {
   if (loanAmount <= 0 || price <= 0) {
     return 0
   }
   const ltv = (loanAmount / price) * 100
-  if (allowInsured && isInsurableLtv(ltv) && price < INSURED_PURCHASE_PRICE_CAP) {
-    return insuredPrincipal(loanAmount, ltv)
+  const amortizationYears = input.product.product === 'mortgage' ? input.product.amortizationYears : 25
+  if (allowInsured && purchaseInsuredAllowed(input) && isInsurableLtv(ltv) && price < INSURED_PURCHASE_PRICE_CAP) {
+    return insuredPrincipal(loanAmount, ltv, amortizationYears)
   }
   return loanAmount
 }
@@ -177,7 +189,7 @@ function purchaseFitsIncome(
   }
 
   const loan = Math.max(0, price - downPayment)
-  const principal = purchasePrincipal(loan, price, allowInsured)
+  const principal = purchasePrincipal(loan, price, allowInsured, input)
   const payment = monthlyMortgagePayment(
     principal,
     qualifyingAnnualRate(input.product.product === 'mortgage' ? input.product.contractAnnualRate : 0),
@@ -197,7 +209,13 @@ function purchaseFitsIncome(
   }
 }
 
-function purchasePriceAllowed(price: number, downPayment: number, tier: LenderTierId, caps: RatioCaps): boolean {
+function purchasePriceAllowed(
+  price: number,
+  downPayment: number,
+  tier: LenderTierId,
+  caps: RatioCaps,
+  input: UnderwritingInput,
+): boolean {
   if (price <= 0 || downPayment <= 0 || downPayment > price) {
     return false
   }
@@ -206,7 +224,10 @@ function purchasePriceAllowed(price: number, downPayment: number, tier: LenderTi
   }
   const ltv = (price - downPayment) / price
   if (tier === 'A') {
-    const insuredOk = price < INSURED_PURCHASE_PRICE_CAP && ltv <= INSURED_PURCHASE_MAX_LTV + 1e-12
+    const insuredOk =
+      purchaseInsuredAllowed(input) &&
+      price < INSURED_PURCHASE_PRICE_CAP &&
+      ltv <= INSURED_PURCHASE_MAX_LTV + 1e-12
     const uninsuredOk = ltv <= UNINSURED_MAX_LTV + 1e-12
     return insuredOk || uninsuredOk
   }
@@ -227,7 +248,9 @@ function maxPurchasePriceForTier(input: UnderwritingInput, tier: LenderTierId, c
     maxPurchasePriceForDownPayment(downPayment),
     tier === 'A'
       ? Math.max(
-          Math.min(downPayment / (1 - INSURED_PURCHASE_MAX_LTV), INSURED_PURCHASE_PRICE_CAP - 0.01),
+          purchaseInsuredAllowed(input)
+            ? Math.min(downPayment / (1 - INSURED_PURCHASE_MAX_LTV), INSURED_PURCHASE_PRICE_CAP - 0.01)
+            : 0,
           downPayment / (1 - UNINSURED_MAX_LTV),
         )
       : downPayment / (1 - caps.ltvMax),
@@ -235,15 +258,15 @@ function maxPurchasePriceForTier(input: UnderwritingInput, tier: LenderTierId, c
 
   let low = downPayment
   let high = Math.max(downPayment, structuralCap)
-  const allowInsured = tier === 'A'
+  const allowInsured = tier === 'A' && purchaseInsuredAllowed(input)
 
-  if (!purchasePriceAllowed(Math.min(high, downPayment + 1), downPayment, tier, caps) && high > downPayment) {
+  if (!purchasePriceAllowed(Math.min(high, downPayment + 1), downPayment, tier, caps, input) && high > downPayment) {
     // Keep searching; a higher price can still be valid once LTV falls.
   }
 
   for (let i = 0; i < 60; i += 1) {
     const mid = (low + high) / 2
-    const allowed = purchasePriceAllowed(mid, downPayment, tier, caps)
+    const allowed = purchasePriceAllowed(mid, downPayment, tier, caps, input)
     const income = purchaseFitsIncome(mid, downPayment, input, tier, caps, allowInsured && mid < INSURED_PURCHASE_PRICE_CAP)
     if (allowed && income.fits) {
       low = mid
@@ -259,7 +282,7 @@ function maxPurchasePriceForTier(input: UnderwritingInput, tier: LenderTierId, c
 
   if (!downPaymentMeetsMinimum(probe, downPayment) || probe > maxPurchasePriceForDownPayment(downPayment) + 0.02) {
     binding = 'down_payment'
-  } else if (!purchasePriceAllowed(probe, downPayment, tier, caps)) {
+  } else if (!purchasePriceAllowed(probe, downPayment, tier, caps, input)) {
     binding = 'ltv'
   } else {
     const income = purchaseFitsIncome(probe, downPayment, input, tier, caps, allowInsured)

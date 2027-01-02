@@ -44,6 +44,9 @@ export type ScoringContext = {
   bTierMonthlyOtherDebts?: number
   bTierGrossMonthlyIncome?: number
   selfEmployedDocumented?: boolean
+  creditFileReasons?: string[]
+  amortizationYears?: number
+  insuredAmortizationAllowed?: boolean
 }
 
 function bTierContext(context: ScoringContext): ScoringContext {
@@ -329,6 +332,20 @@ function scoreATier(context: ScoringContext, provider: LenderCriteriaProvider): 
     ratioCriterion('tds', 'TDS', context.tdsPercent, policy.maxTdsPct),
   ]
 
+  const creditFileReasons = context.creditFileReasons ?? []
+  if (creditFileReasons.length > 0) {
+    criteria.push(
+      criterion(
+        'credit_file',
+        'Credit file',
+        'fail',
+        creditFileReasons.join(' '),
+        'No open collection, R7–R9 rating, past-due amount, or 90-day late in the last 24 months',
+        creditFileReasons.join(' '),
+      ),
+    )
+  }
+
   if (context.product.product === 'heloc') {
     criteria.push(ltvCapCriterion('ltv', 'HELOC standalone LTV', context.ltvPercent, 65))
     criteria.push(ltvCapCriterion('combined_ltv', 'Combined mortgage + HELOC LTV', context.combinedLtvPercent, 80))
@@ -386,6 +403,21 @@ function scoreATier(context: ScoringContext, provider: LenderCriteriaProvider): 
               : 'Purchases of $1,500,000 or more require at least 20% down and are uninsured.',
           ),
         )
+        if ((context.amortizationYears ?? 25) > 25) {
+          const allowed = context.insuredAmortizationAllowed === true
+          criteria.push(
+            criterion(
+              'insured_amortization',
+              'Insured amortization',
+              allowed ? 'pass' : 'fail',
+              `${context.amortizationYears}-year amortization`,
+              '30-year insured only for a first-time buyer or new build',
+              allowed
+                ? 'A 30-year insured amortization is allowed for a first-time buyer or a new build.'
+                : 'A 30-year insured mortgage needs a first-time buyer or a new build. Uninsured 30-year loans stay available with at least 20% down.',
+            ),
+          )
+        }
       }
     }
   }

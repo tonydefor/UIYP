@@ -56,7 +56,8 @@ describe('Ontario and Toronto land transfer tax', () => {
 
   it('adds Toronto MLTT, including the luxury tier above $3,000,000, and the $4,475 rebate', () => {
     expect(torontoMunicipalLandTransferTax(850_000)).toBe(13_475)
-    expect(torontoMunicipalLandTransferTax(3_500_000)).toBe(78_975)
+    expect(torontoMunicipalLandTransferTax(3_500_000)).toBe(83_475)
+    expect(torontoMunicipalLandTransferTax(3_500_000, 'other')).toBe(66_475)
     expect(torontoMunicipalLandTransferTax(3_500_000)).toBeGreaterThan(ontarioLandTransferTax(3_500_000))
 
     const toronto = computeLandTransferTax({

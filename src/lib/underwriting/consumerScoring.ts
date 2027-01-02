@@ -30,6 +30,7 @@ export type ConsumerScoringContext = {
   vehicleAgeYears: number | null
   standaloneAnnualIncome: number
   programCap: number | null
+  creditFileReasons?: string[]
 }
 
 const TIER_NAMES: Record<LenderTierId, string> = {
@@ -372,27 +373,45 @@ function scoreVehicle(
   ])
 }
 
+function withCreditFileGuard(tier: LenderTierResult, reasons: string[] | undefined): LenderTierResult {
+  if (tier.tier !== 'A' || !reasons || reasons.length === 0) {
+    return tier
+  }
+  const criteria = [
+    ...tier.criteria,
+    criterion(
+      'credit_file',
+      'Credit file',
+      'fail',
+      reasons.join(' '),
+      'No open collection, R7–R9 rating, past-due amount, or 90-day late in the last 24 months',
+      reasons.join(' '),
+    ),
+  ]
+  return { ...tier, criteria, fit: fitFromCriteria(criteria), score: scoreFromCriteria(criteria) }
+}
+
 export function scoreConsumerTiers(
   context: ConsumerScoringContext,
   provider: LenderCriteriaProvider = publicCanadianBenchmarkProvider,
 ): LenderTierResult[] {
-  if (context.product.product === 'unsecured_loan') {
-    return [
-      scoreUnsecuredLoan(context, 'A', provider),
-      scoreUnsecuredLoan(context, 'B', provider),
-      scoreUnsecuredLoan(context, 'C', provider),
-    ]
-  }
-  if (context.product.product === 'student_loc') {
-    return [
-      scoreStudentLoc(context, 'A', provider),
-      scoreStudentLoc(context, 'B', provider),
-      scoreStudentLoc(context, 'C', provider),
-    ]
-  }
-  return [
-    scoreVehicle(context, 'A', provider),
-    scoreVehicle(context, 'B', provider),
-    scoreVehicle(context, 'C', provider),
-  ]
+  const scored =
+    context.product.product === 'unsecured_loan'
+      ? [
+          scoreUnsecuredLoan(context, 'A', provider),
+          scoreUnsecuredLoan(context, 'B', provider),
+          scoreUnsecuredLoan(context, 'C', provider),
+        ]
+      : context.product.product === 'student_loc'
+        ? [
+            scoreStudentLoc(context, 'A', provider),
+            scoreStudentLoc(context, 'B', provider),
+            scoreStudentLoc(context, 'C', provider),
+          ]
+        : [
+            scoreVehicle(context, 'A', provider),
+            scoreVehicle(context, 'B', provider),
+            scoreVehicle(context, 'C', provider),
+          ]
+  return scored.map((tier) => withCreditFileGuard(tier, context.creditFileReasons))
 }

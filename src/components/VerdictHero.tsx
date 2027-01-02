@@ -2,6 +2,7 @@ import { formatCad, formatCadExact, formatPercent } from '../lib/underwriting/fo
 import { isConsumerProduct } from '../lib/underwriting/consumerCredit'
 import { heroLevers, plainLeverPhrase, shareStatus, verdictCopy } from '../lib/plainLanguage'
 import { exampleTierForFits } from '../lib/underwriting/lenderDirectory'
+import { BENCHMARK_RULES_EFFECTIVE_DATE } from '../lib/underwriting/constants'
 import { LenderBadgeRow } from './LenderBadges'
 import type { TierUnlockLever, UnderwritingReport } from '../lib/underwriting/types'
 import { useGlossary } from './glossary-context'
@@ -71,6 +72,14 @@ export function VerdictHero({ report, levers, housingLimit, debtLimit, onApplyLe
       <p className="text-sm font-semibold uppercase tracking-[0.14em] text-blue-800">Your result</p>
       <h2 className="mt-2 text-3xl font-extrabold leading-tight tracking-tight text-blue-950 sm:text-4xl">{verdict.headline}</h2>
       <p className="mt-3 max-w-xl text-sm leading-6 text-slate-700">{verdict.support}</p>
+      <p className="mt-2 text-sm text-slate-600" data-testid="rules-as-of-underwriter">Rules as of {BENCHMARK_RULES_EFFECTIVE_DATE}</p>
+      {verdict.reasons.length > 0 ? (
+        <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-700">
+          {verdict.reasons.map((reason) => (
+            <li key={reason}>{reason}</li>
+          ))}
+        </ul>
+      ) : null}
 
       <dl className="mt-6 grid grid-cols-2 gap-3">
         <div className="rounded-xl bg-blue-50/40 px-3 py-3">
@@ -79,7 +88,7 @@ export function VerdictHero({ report, levers, housingLimit, debtLimit, onApplyLe
         </div>
         <div className="rounded-xl bg-blue-50/40 px-3 py-3">
           <dt className="text-xs font-medium text-blue-800">
-            {verdict.headline === 'Not likely approved yet' ? 'Income alone could support' : 'You could borrow'}
+            {verdict.headline === 'Not a fit yet' ? 'Income alone could support' : 'You could borrow'}
           </dt>
           <dd className="tabular mt-1 text-2xl font-bold text-blue-950">
             {formatCad(report.borrowingPower.find((item) => item.tier === 'A')?.maxBorrowingAmount ?? 0)}
