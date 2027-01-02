@@ -1,6 +1,6 @@
 import { INSURED_PURCHASE_PRICE_CAP } from './constants'
 import { downPaymentMeetsMinimum, loanToValuePercent } from './downPayment'
-import { cmhcPremiumRate, isInsurableLtv } from './insurance'
+import { cmhcPremiumRate, insuredAmortizationAllowed, isInsurableLtv } from './insurance'
 import { amortizationMonths, roundCents } from './mortgageMath'
 import { tierMonthlyDebts, tierMonthlyIncome } from './qualifying'
 import { canadianMonthlyRate, qualifyingAnnualRate } from './rates'
@@ -9,7 +9,7 @@ import type { UnderwritingInput } from './types'
 
 export const FIXED_3YR_SPREAD = 0.0015
 export const VARIABLE_5YR_SPREAD = 0.0035
-export const CMHC_30YR_SURCHARGE_RATE = 0.002
+export { CMHC_AMORTIZATION_SURCHARGE_RATE as CMHC_30YR_SURCHARGE_RATE } from './constants'
 export const RENEWAL_RATE_FLOOR = 0.005
 export const DEFAULT_RENEWAL_RATE_DELTAS_PCT = [-1, 0, 1, 2, 3] as const
 
@@ -176,7 +176,7 @@ function mortgageLoanAmount(input: UnderwritingInput): number {
   return Math.max(0, input.product.requestedAmount)
 }
 
-function insuredPurchase(input: UnderwritingInput, loanAmount: number): boolean {
+function insuredPurchase(input: UnderwritingInput, loanAmount: number, amortizationYears: number): boolean {
   if (input.product.product !== 'mortgage' || input.product.purpose !== 'purchase') {
     return false
   }
@@ -185,7 +185,12 @@ function insuredPurchase(input: UnderwritingInput, loanAmount: number): boolean 
     ltv !== null &&
     isInsurableLtv(ltv) &&
     input.property.propertyValue < INSURED_PURCHASE_PRICE_CAP &&
-    downPaymentMeetsMinimum(input.property.propertyValue, input.product.downPayment)
+    downPaymentMeetsMinimum(input.property.propertyValue, input.product.downPayment) &&
+    insuredAmortizationAllowed(
+      amortizationYears,
+      input.closingCosts.isFirstTimeBuyer,
+      input.closingCosts.isNewBuild === true,
+    )
   )
 }
 
@@ -194,7 +199,7 @@ export function matrixStartingPrincipal(
   amortizationYears: MatrixAmortizationYears,
 ): { startingPrincipal: number; cmhc30YrSurchargeApplied: boolean; cmhc30YrSurchargeNote: string | null } {
   const loanAmount = mortgageLoanAmount(input)
-  if (!insuredPurchase(input, loanAmount)) {
+  if (!insuredPurchase(input, loanAmount, amortizationYears)) {
     return {
       startingPrincipal: roundCents(loanAmount),
       cmhc30YrSurchargeApplied: false,
@@ -204,7 +209,7 @@ export function matrixStartingPrincipal(
 
   const ltv = loanToValuePercent(loanAmount, input.property.propertyValue) ?? 0
   const surchargeApplied = amortizationYears === 30
-  const premiumRate = cmhcPremiumRate(ltv) + (surchargeApplied ? CMHC_30YR_SURCHARGE_RATE : 0)
+  const premiumRate = cmhcPremiumRate(ltv, amortizationYears)
   return {
     startingPrincipal: roundCents(loanAmount + roundCents(loanAmount * premiumRate)),
     cmhc30YrSurchargeApplied: surchargeApplied,

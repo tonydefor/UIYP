@@ -14,6 +14,7 @@ type ScenarioBarProps = {
   onToggleCompare: () => void
   onToggleLive: (includeLive: boolean) => void
   onOpenReport: () => void
+  onClearSavedData: () => void
 }
 
 export function ScenarioBar({
@@ -29,6 +30,7 @@ export function ScenarioBar({
   onToggleCompare,
   onToggleLive,
   onOpenReport,
+  onClearSavedData,
 }: ScenarioBarProps) {
   const atLimit = saved.length >= MAX_SAVED_SCENARIOS
 
@@ -64,6 +66,13 @@ export function ScenarioBar({
         </button>
         <button
           type="button"
+          className="rounded-md border border-line bg-white px-3 py-2 text-sm"
+          onClick={onClearSavedData}
+        >
+          Delete saved data on this device
+        </button>
+        <button
+          type="button"
           className="rounded-md border border-line bg-white px-3 py-2 text-sm disabled:opacity-50"
           onClick={onToggleCompare}
           disabled={!canCompare}
@@ -75,6 +84,7 @@ export function ScenarioBar({
         </button>
       </div>
 
+      <p className="mt-2 text-sm text-muted">Saved scenarios stay in this browser until deleted.</p>
       {atLimit ? <p className="mt-2 text-sm text-amber">Delete a saved scenario before saving another.</p> : null}
 
       {saved.length > 0 ? (

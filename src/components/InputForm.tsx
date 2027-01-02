@@ -307,6 +307,30 @@ export function InputForm({ input, onChange }: InputFormProps) {
               <span>First home I'm buying (possible tax rebate)</span>
             </label>
           ) : null}
+          {product.product === 'mortgage' && product.purpose === 'purchase' ? (
+            <label className="flex items-start gap-2 rounded-md border border-line bg-white px-3 py-2 text-sm">
+              <input
+                id="new-build"
+                className="mt-1 accent-forest"
+                type="checkbox"
+                checked={input.closingCosts.isNewBuild === true}
+                onChange={(event) => updateClosingCosts({ isNewBuild: event.target.checked })}
+              />
+              <span>This is a newly built home</span>
+            </label>
+          ) : null}
+          {product.product === 'mortgage' && product.purpose === 'purchase' && input.closingCosts.isToronto ? (
+            <SelectField<'single_family' | 'other'>
+              id="toronto-property-kind"
+              label="Toronto property type"
+              value={input.closingCosts.torontoPropertyKind ?? 'single_family'}
+              onChange={(torontoPropertyKind) => updateClosingCosts({ torontoPropertyKind })}
+              options={[
+                { value: 'single_family', label: 'House with 1 or 2 units' },
+                { value: 'other', label: 'Condo or other home' },
+              ]}
+            />
+          ) : null}
           {product.product !== 'line_of_credit' || product.security === 'secured' ? (
             <>
               <NumberField

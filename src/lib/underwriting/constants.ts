@@ -88,3 +88,9 @@ export const VEHICLE_B_MAX_AGE = 10
 export const VEHICLE_C_MAX_AGE = 12
 export const VEHICLE_C_TDS_MAX = 55
 export const VEHICLE_DEFAULT_TERM_MONTHS = 60
+
+/** Effective date of the public benchmark rules used in this tool, including Toronto MLTT. */
+export const BENCHMARK_RULES_EFFECTIVE_DATE = 'April 1, 2026'
+
+/** Extra CMHC premium for an insured amortization longer than 25 years. */
+export const CMHC_AMORTIZATION_SURCHARGE_RATE = 0.002

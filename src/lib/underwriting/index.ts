@@ -183,6 +183,7 @@ export {
   formatSignedRate,
   loadSavedScenarios,
   persistSavedScenarios,
+  clearSavedScenarios,
   productLabel,
   serializeScenarioExport,
 } from './scenarios'

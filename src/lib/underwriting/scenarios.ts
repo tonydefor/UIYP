@@ -34,6 +34,7 @@ export type CreateSavedScenarioOptions = {
 export type ScenarioStorage = {
   getItem(key: string): string | null
   setItem(key: string, value: string): void
+  removeItem?(key: string): void
 }
 
 export type ScenarioTierSnapshot = {
@@ -409,7 +410,7 @@ export function formatBrokerSummaryText(
   lines.push(
     '',
     '## Product terms and ratios',
-    `Contract rate: ${formatRate(metrics.contractRate)}`,
+    `Example rate: ${formatRate(metrics.contractRate)}`,
     `Qualifying rate: ${formatRate(metrics.qualifyingRate)}`,
     `Loan amount: ${formatCad(report.equity.loanAmount)}`,
     `Monthly payment: ${formatCadExact(metrics.monthlyPayment)}`,
@@ -550,6 +551,23 @@ export function loadSavedScenarios(storage?: ScenarioStorage | null): SavedScena
     return parseSavedScenarios(resolved.getItem(SAVED_SCENARIOS_STORAGE_KEY))
   } catch {
     return []
+  }
+}
+
+export function clearSavedScenarios(storage?: ScenarioStorage | null): boolean {
+  const resolved = resolveStorage(storage)
+  if (!resolved) {
+    return false
+  }
+  try {
+    if (resolved.removeItem) {
+      resolved.removeItem(SAVED_SCENARIOS_STORAGE_KEY)
+    } else {
+      resolved.setItem(SAVED_SCENARIOS_STORAGE_KEY, JSON.stringify({ version: 1, scenarios: [] }))
+    }
+    return true
+  } catch {
+    return false
   }
 }
 

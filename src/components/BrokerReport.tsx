@@ -3,7 +3,9 @@ import { BROKER_SUMMARY_DISCLAIMER, formatGeneratedAt, productLabel } from '../l
 import { formatCad, formatCadExact, formatPercent, formatRate } from '../lib/underwriting/format'
 import { formatPersonalDetailsLines } from '../lib/underwriting/personalDetails'
 import { qualifyingIncomeCopy } from '../lib/underwriting/qualifyingIncomeCopy'
+import { verdictCopy } from '../lib/plainLanguage'
 import type { FitStatus, UnderwritingReport } from '../lib/underwriting/types'
+import { BENCHMARK_RULES_EFFECTIVE_DATE } from '../lib/underwriting/constants'
 import { ApprovalConditionsCard } from './ApprovalConditionsCard'
 import { LenderBadgeRow, LenderLogoDisclaimer } from './LenderBadges'
 import { TermLabel } from './TermTooltip'
@@ -110,6 +112,9 @@ export function BrokerReport({
         <p className="mt-2 text-sm">Scenario: {name}</p>
         <p className="text-sm">Generated: {formatGeneratedAt(generatedAt)}</p>
         <p className="text-sm">Product: {productLabel(input.product)}</p>
+        <p className="text-sm" data-testid="rules-as-of-report">Rules as of {BENCHMARK_RULES_EFFECTIVE_DATE}</p>
+        <p className="mt-2 text-sm font-semibold">{verdictCopy(report).headline}</p>
+        <p className="text-sm">{verdictCopy(report).support}</p>
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
@@ -187,7 +192,7 @@ export function BrokerReport({
 
         <section>
           <h3 className="font-serif text-lg">Product terms and ratios</h3>
-          <Row label="Contract rate" value={formatRate(report.stressTest.contractAnnualRate)} />
+          <Row label="Example rate" value={formatRate(report.stressTest.contractAnnualRate)} />
           <Row label="Qualifying rate" value={formatRate(report.stressTest.qualifyingAnnualRate)} />
           <Row label="Loan amount" value={formatCad(report.equity.loanAmount)} />
           <Row label="Monthly payment" value={formatCadExact(report.stressTest.contractMonthlyPayment)} />

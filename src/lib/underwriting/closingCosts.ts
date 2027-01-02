@@ -15,6 +15,7 @@ import type {
   LandTransferTaxBreakdown,
   ProductRequest,
   ProvinceCode,
+  TorontoPropertyKind,
 } from './types'
 
 type Bracket = {
@@ -30,18 +31,30 @@ const ONTARIO_BRACKETS: Bracket[] = [
   { ceiling: Number.POSITIVE_INFINITY, rate: 0.025 },
 ]
 
-/** Illustrative Toronto MLTT luxury tiers used by this tool. */
-const TORONTO_BRACKETS: Bracket[] = [
+/**
+ * City of Toronto MLTT schedule in force since April 1, 2026.
+ * Luxury brackets apply only to one- or two-unit single-family homes.
+ */
+export const TORONTO_MLTT_EFFECTIVE_DATE = 'April 1, 2026'
+
+const TORONTO_SINGLE_FAMILY_BRACKETS: Bracket[] = [
   { ceiling: 55_000, rate: 0.005 },
   { ceiling: 250_000, rate: 0.01 },
   { ceiling: 400_000, rate: 0.015 },
   { ceiling: 2_000_000, rate: 0.02 },
   { ceiling: 3_000_000, rate: 0.025 },
-  { ceiling: 4_000_000, rate: 0.035 },
-  { ceiling: 5_000_000, rate: 0.045 },
-  { ceiling: 10_000_000, rate: 0.055 },
-  { ceiling: 20_000_000, rate: 0.065 },
-  { ceiling: Number.POSITIVE_INFINITY, rate: 0.075 },
+  { ceiling: 4_000_000, rate: 0.044 },
+  { ceiling: 5_000_000, rate: 0.0545 },
+  { ceiling: 10_000_000, rate: 0.065 },
+  { ceiling: 20_000_000, rate: 0.0755 },
+  { ceiling: Number.POSITIVE_INFINITY, rate: 0.086 },
+]
+
+const TORONTO_OTHER_BRACKETS: Bracket[] = [
+  { ceiling: 55_000, rate: 0.005 },
+  { ceiling: 250_000, rate: 0.01 },
+  { ceiling: 400_000, rate: 0.015 },
+  { ceiling: Number.POSITIVE_INFINITY, rate: 0.02 },
 ]
 
 const BC_BRACKETS: Bracket[] = [
@@ -118,8 +131,11 @@ export function ontarioLandTransferTax(price: number): number {
   return bracketTax(price, ONTARIO_BRACKETS)
 }
 
-export function torontoMunicipalLandTransferTax(price: number): number {
-  return bracketTax(price, TORONTO_BRACKETS)
+export function torontoMunicipalLandTransferTax(
+  price: number,
+  propertyKind: TorontoPropertyKind = 'single_family',
+): number {
+  return bracketTax(price, propertyKind === 'other' ? TORONTO_OTHER_BRACKETS : TORONTO_SINGLE_FAMILY_BRACKETS)
 }
 
 export function britishColumbiaPropertyTransferTax(price: number): number {
@@ -214,6 +230,7 @@ export function computeLandTransferTax(params: {
   isFirstTimeBuyer: boolean
   purchasePrice: number
   mortgageAmount: number
+  torontoPropertyKind?: TorontoPropertyKind
 }): LandTransferTaxBreakdown {
   const price = Math.max(0, params.purchasePrice)
   const firstTimeBuyer = params.isFirstTimeBuyer
@@ -227,11 +244,13 @@ export function computeLandTransferTax(params: {
     provincialTax = ontarioLandTransferTax(price)
     provincialRebate = firstTimeBuyer ? Math.min(provincialTax, ONTARIO_FTHB_REBATE_MAX) : 0
     if (params.isToronto) {
-      municipalTax = torontoMunicipalLandTransferTax(price)
+      municipalTax = torontoMunicipalLandTransferTax(price, params.torontoPropertyKind ?? 'single_family')
       municipalRebate = firstTimeBuyer ? Math.min(municipalTax, TORONTO_FTHB_REBATE_MAX) : 0
       note = firstTimeBuyer
         ? 'Ontario provincial LTT plus Toronto municipal LTT, with first-time buyer rebates of up to $4,000 provincial and $4,475 municipal.'
-        : 'Ontario provincial LTT plus Toronto municipal LTT. Toronto luxury tiers apply above $3,000,000.'
+        : params.torontoPropertyKind === 'other'
+          ? 'Ontario provincial LTT plus Toronto municipal LTT. Condos and other non-single-family homes stay at 2.0% above $400,000.'
+          : 'Ontario provincial LTT plus Toronto municipal LTT. Single-family luxury tiers apply above $3,000,000.'
     } else {
       note = firstTimeBuyer
         ? 'Ontario provincial LTT with a first-time buyer rebate of up to $4,000.'
@@ -348,6 +367,7 @@ export function computeClosingCosts(params: {
     isFirstTimeBuyer: params.closingCosts.isFirstTimeBuyer,
     purchasePrice: params.propertyValue,
     mortgageAmount: params.mortgageAmount,
+    torontoPropertyKind: params.closingCosts.torontoPropertyKind ?? 'single_family',
   })
   const cmhcPstAmount = roundCents(Math.max(0, params.cmhcPremiumAmount) * pstRate)
   const downPayment = Math.max(0, params.downPayment)

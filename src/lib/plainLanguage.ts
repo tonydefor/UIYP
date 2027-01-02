@@ -9,9 +9,10 @@ export const APP_DISCLAIMER =
 export const BORROWER_RESULT_NOTE =
   'Illustrative estimate based on public Canadian guidelines, not a formal lender approval.'
 
-export const VERDICT_LIKELY = 'You are likely approved'
-export const VERDICT_ALTERNATIVE = 'You may qualify with alternative lenders'
-export const VERDICT_NOT_YET = 'Not likely approved yet'
+export const VERDICT_LIKELY = 'You likely fit major bank guidelines'
+export const VERDICT_ALTERNATIVE = 'You may fit alternative lender guidelines'
+export const VERDICT_PRIVATE = 'You may fit private lender guidelines'
+export const VERDICT_NOT_YET = 'Not a fit yet'
 
 export type CreditBandId = 'needs_work' | 'fair' | 'good' | 'great'
 
@@ -111,6 +112,7 @@ export type VerdictCopy = {
   headline: string
   support: string
   bestMatch: string
+  reasons: string[]
 }
 
 function tierFit(report: UnderwritingReport, tier: LenderTierId): FitStatus {
@@ -118,11 +120,14 @@ function tierFit(report: UnderwritingReport, tier: LenderTierId): FitStatus {
 }
 
 export function verdictHeadlineFromFits(a: FitStatus, b: FitStatus, c: FitStatus): string {
-  if (a === 'strong_fit' || b === 'strong_fit') {
+  if (a === 'strong_fit') {
     return VERDICT_LIKELY
   }
-  if (a === 'borderline' || b === 'borderline' || c === 'strong_fit' || c === 'borderline') {
+  if (a === 'borderline' || b === 'strong_fit' || b === 'borderline') {
     return VERDICT_ALTERNATIVE
+  }
+  if (c === 'strong_fit' || c === 'borderline') {
+    return VERDICT_PRIVATE
   }
   return VERDICT_NOT_YET
 }
@@ -141,10 +146,18 @@ export function verdictCopy(report: UnderwritingReport): VerdictCopy {
           ? TIER_PLAIN.C.name
           : 'No close match yet'
 
+  const reasons =
+    a === 'strong_fit'
+      ? []
+      : (report.tiers.find((item) => item.tier === 'A')?.criteria ?? [])
+          .filter((item) => item.status === 'fail' || item.status === 'warn')
+          .map((item) => item.detail)
+
   return {
     headline,
     support: APP_DISCLAIMER,
     bestMatch,
+    reasons,
   }
 }
 
@@ -218,10 +231,13 @@ export function borrowerPurchasePower(report: UnderwritingReport): number {
 export function borrowerFitLevel(report: UnderwritingReport): string {
   const headline = verdictCopy(report).headline
   if (headline === VERDICT_LIKELY) {
-    return verdictCopy(report).bestMatch === TIER_PLAIN.A.name ? 'Major Bank' : 'Alternative'
+    return 'Major Bank'
   }
   if (headline === VERDICT_ALTERNATIVE) {
     return 'Alternative'
+  }
+  if (headline === VERDICT_PRIVATE) {
+    return 'Private'
   }
   return 'Needs work'
 }
@@ -269,7 +285,7 @@ export function borrowerNextStepTip(report: UnderwritingReport, levers: readonly
   if (shown[0]) {
     return `${plainLeverPhrase(shown[0])}. A change like this can open more options.`
   }
-  if (headline === VERDICT_ALTERNATIVE) {
+  if (headline === VERDICT_ALTERNATIVE || headline === VERDICT_PRIVATE) {
     return 'A larger down payment, lower monthly debts, or a stronger credit score can open more options.'
   }
   return 'Try a smaller loan, a larger down payment, or paying down monthly debts, then check again.'

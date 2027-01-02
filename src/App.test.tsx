@@ -117,7 +117,8 @@ describe('borrower and underwriter views', () => {
     })
 
     const result = container.querySelector('[data-testid="borrower-result"]')
-    expect(result?.textContent).toContain('You are likely approved')
+    expect(result?.textContent).toContain('You likely fit major bank guidelines')
+    expect(result?.textContent).toContain('Rules as of April 1, 2026')
     expect(result?.textContent).toContain('Illustrative estimate based on public Canadian guidelines')
     expect(result?.textContent).toContain('Loan amount')
     expect(result?.textContent).not.toContain('Purchase power')
