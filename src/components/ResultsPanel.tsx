@@ -9,8 +9,7 @@ import { isConsumerProduct } from '../lib/underwriting/consumerCredit'
 import type { CriterionStatus, FitStatus, UnderwritingReport } from '../lib/underwriting/types'
 import { glossaryIdsForLabel } from '../lib/underwriting/glossary'
 import { BorrowingPowerStrip } from './BorrowingPowerStrip'
-import { LenderBadgeRow } from './LenderBadges'
-import { LENDER_AFFILIATION_NOTE } from '../lib/underwriting/lenderDirectory'
+import { LenderBadgeRow, LenderLogoDisclaimer } from './LenderBadges'
 import { TermCluster, TermLabel, TermTooltip } from './TermTooltip'
 
 const FIT_LABEL: Record<FitStatus, string> = {
@@ -391,7 +390,7 @@ export function ResultsPanel({
 
       <section>
         <h2 className="mb-3 font-serif text-lg">Who might say yes</h2>
-        <p className="mb-4 text-xs leading-5 text-slate-600">{LENDER_AFFILIATION_NOTE}</p>
+        <LenderLogoDisclaimer className="mb-4" />
         <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 lg:grid-cols-3">
           {tiers.map((tier) => (
             <article key={tier.tier} className="flex h-full flex-col rounded-xl border border-line bg-card p-4 shadow-sm">

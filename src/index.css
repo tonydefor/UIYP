@@ -145,6 +145,16 @@ button {
     box-shadow: none !important;
   }
 
+  .broker-report .institution-tile,
+  .broker-report .institution-logo {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .broker-report .institution-logo {
+    background: transparent !important;
+  }
+
   .glossary-popover,
   .glossary-modal,
   .glossary-affordance {

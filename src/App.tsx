@@ -20,6 +20,7 @@ import { ScenarioComparison } from './components/ScenarioComparison'
 import { VerdictHero } from './components/VerdictHero'
 import { WhatIfExplorer } from './components/WhatIfExplorer'
 import { APP_DISCLAIMER } from './lib/plainLanguage'
+import { LOGO_DISCLAIMER } from './lib/underwriting/institutions'
 import { useGlossary } from './components/glossary-context'
 import { caseReady, emptyProductSwitch, isBlankCase } from './lib/caseReady'
 import { defaultProduct } from './lib/underwriting/defaults'
@@ -551,9 +552,12 @@ export default function App() {
       </main>
 
       <footer className="no-print border-t border-[#cbd5e1] bg-white">
-        <div className="mx-auto flex w-full max-w-[1152px] flex-col gap-2 px-5 pb-[18px] pt-[14px] text-[13px] text-[#475569] sm:flex-row sm:items-center sm:justify-between sm:px-0">
+        <div className="mx-auto flex w-full max-w-[1152px] flex-col gap-2 px-5 pb-[18px] pt-[14px] text-[13px] text-[#475569] sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-0">
           <p>Ratio / Your Underwriter in Your Pocket</p>
           <p>Canadian lending estimates · Amounts in Canadian dollars</p>
+          <p className="basis-full text-[12px] leading-5" data-testid="footer-logo-disclaimer">
+            {LOGO_DISCLAIMER}
+          </p>
         </div>
       </footer>
     </div>

@@ -1,4 +1,5 @@
 import { buildApprovalConditions, formatApprovalConditionsMarkdown } from './approvalConditions'
+import { LOGO_DISCLAIMER } from './institutions'
 import { formatCad, formatCadExact, formatPercent, formatRate } from './format'
 import { formatPersonalDetailsLines } from './personalDetails'
 import { qualifyingIncomeCopy } from './qualifyingIncomeCopy'
@@ -443,6 +444,8 @@ export function formatBrokerSummaryText(
   lines.push(
     '',
     formatApprovalConditionsMarkdown(buildApprovalConditions(input, report), checkedConditionIds),
+    '',
+    LOGO_DISCLAIMER,
     '',
     BROKER_SUMMARY_DISCLAIMER,
   )

@@ -73,6 +73,7 @@ describe('borrower and underwriter views', () => {
     expect(container.textContent).not.toContain('Sample data')
     expect(container.textContent).not.toContain('Lender Options')
     expect(container.textContent).not.toContain('GDS')
+    expect(container.querySelector('[data-testid="footer-logo-disclaimer"]')?.textContent).toContain("isn't affiliated")
   })
 
   it('keeps a fresh mortgage empty until the borrower enters the amounts', () => {

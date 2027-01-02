@@ -6,9 +6,9 @@ import { buildUnderwritingReport } from './report'
 import { formatBrokerSummaryText } from './scenarios'
 
 describe('lender directory', () => {
-  it('maps each tier to illustrative Canadian institutions with monograms', () => {
-    expect(lendersForTier('A').map((lender) => lender.monogram)).toEqual(
-      expect.arrayContaining(['RBC', 'TD', 'BNS', 'BMO', 'CIBC', 'NBC', 'CU']),
+  it('maps each tier to illustrative Canadian institutions from the registry', () => {
+    expect(lendersForTier('A').map((lender) => lender.fallbackInitials)).toEqual(
+      expect.arrayContaining(['RBC', 'TD', 'BNS', 'BMO', 'CIBC', 'NBC']),
     )
     expect(lendersForTier('A').map((lender) => lender.name)).toEqual(
       expect.arrayContaining(['RBC Royal Bank', 'TD Canada Trust', 'Scotiabank', 'BMO', 'CIBC', 'National Bank', 'Vancity']),
@@ -17,12 +17,13 @@ describe('lender directory', () => {
       expect.arrayContaining(['Equitable Bank', 'Home Trust', 'B2B Bank', 'Haventree Bank', 'RFA / Community Trust']),
     )
     expect(lendersForTier('C').map((lender) => lender.monogram)).toEqual(expect.arrayContaining(['MIC', 'PVT']))
-    expect(LENDER_AFFILIATION_NOTE).toContain('not an official lender approval')
+    expect(LENDER_AFFILIATION_NOTE).toContain("isn't affiliated")
     for (const tier of ['A', 'B', 'C'] as const) {
       expect(LENDER_DIRECTORY[tier].length).toBeGreaterThan(0)
       for (const lender of LENDER_DIRECTORY[tier]) {
         expect(lender.monogram.length).toBeGreaterThan(1)
         expect(lender.name.length).toBeGreaterThan(2)
+        expect(lender.displayName).toBe(lender.name)
       }
     }
   })

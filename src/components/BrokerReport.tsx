@@ -5,6 +5,7 @@ import { formatPersonalDetailsLines } from '../lib/underwriting/personalDetails'
 import { qualifyingIncomeCopy } from '../lib/underwriting/qualifyingIncomeCopy'
 import type { FitStatus, UnderwritingReport } from '../lib/underwriting/types'
 import { ApprovalConditionsCard } from './ApprovalConditionsCard'
+import { LenderBadgeRow, LenderLogoDisclaimer } from './LenderBadges'
 import { TermLabel } from './TermTooltip'
 
 const FIT_LABEL: Record<FitStatus, string> = {
@@ -234,6 +235,19 @@ export function BrokerReport({
             )
           })}
         </div>
+      </section>
+
+      <section className="mt-5">
+        <h3 className="font-serif text-lg">Example lenders</h3>
+        <div className="mt-3 grid gap-4 lg:grid-cols-3">
+          {report.tiers.map((tier) => (
+            <div key={tier.tier}>
+              <p className="text-xs uppercase tracking-wide text-muted">Tier {tier.tier}</p>
+              <LenderBadgeRow tier={tier.tier} showNote={false} />
+            </div>
+          ))}
+        </div>
+        <LenderLogoDisclaimer className="mt-3" />
       </section>
 
       <div className="mt-5">
