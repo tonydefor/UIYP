@@ -2,32 +2,62 @@ import { LENDER_AFFILIATION_NOTE, lendersForTier } from '../lib/underwriting/len
 import type { IllustrativeLender } from '../lib/underwriting/lenderDirectory'
 import type { LenderTierId } from '../lib/underwriting/types'
 
-export function LenderMonogram({ lender }: { lender: IllustrativeLender; tier: LenderTierId }) {
+export function LenderLogoDisclaimer({ className = '' }: { className?: string }) {
   return (
-    <span className="inline-flex min-w-0 items-center gap-2 text-[13px] text-[#0f2d5c]">
-      <span
-        className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-[#f8fafc] px-1.5 text-[11px] font-bold tracking-wide text-[#0f2d5c]"
-        aria-hidden="true"
-      >
-        {lender.monogram}
-      </span>
-      <span className="truncate">{lender.name}</span>
+    <p className={`lender-logo-disclaimer text-xs leading-5 text-slate-600 ${className}`.trim()} data-testid="lender-logo-disclaimer">
+      {LENDER_AFFILIATION_NOTE}
+    </p>
+  )
+}
+
+export function LenderMonogram({ lender }: { lender: IllustrativeLender; tier?: LenderTierId }) {
+  const logos = lender.logos
+  return (
+    <span className="institution-tile flex h-full min-h-[104px] w-full min-w-0 flex-col items-center justify-center gap-2 overflow-hidden rounded-[10px] border border-[#e2e8f0] bg-white px-2 py-3 text-center">
+      {logos.length > 0 ? (
+        <span className={`flex w-full items-center justify-center ${logos.length > 1 ? 'h-12 flex-col gap-1' : 'h-10'}`}>
+          {logos.map((logo) => (
+            <img
+              key={logo.path}
+              src={logo.path}
+              alt={logo.alt}
+              title={lender.displayName}
+              className={`institution-logo w-auto max-w-full object-contain ${logos.length > 1 ? 'max-h-5' : 'max-h-10'}`}
+            />
+          ))}
+        </span>
+      ) : (
+        <span
+          className="inline-flex h-10 min-w-10 items-center justify-center rounded-full bg-[#f8fafc] px-2 text-[12px] font-bold tracking-wide"
+          style={{ color: lender.brandColour }}
+          aria-hidden="true"
+        >
+          {lender.fallbackInitials}
+        </span>
+      )}
+      <span className="text-[12px] leading-4 text-[#0f2d5c]">{lender.displayName}</span>
     </span>
   )
 }
 
-export function LenderBadgeRow({ tier, showNote = true }: { tier: LenderTierId; showNote?: boolean }) {
+export function LenderBadgeRow({
+  tier,
+  showNote = true,
+}: {
+  tier: LenderTierId
+  showNote?: boolean
+}) {
   const lenders = lendersForTier(tier)
   return (
-    <div>
-      <ul className="mt-2 flex flex-wrap gap-2">
+    <div data-testid={`lender-logos-${tier}`}>
+      <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
         {lenders.map((lender) => (
-          <li key={lender.id}>
+          <li key={lender.id} className="min-w-0">
             <LenderMonogram lender={lender} tier={tier} />
           </li>
         ))}
       </ul>
-      {showNote ? <p className="mt-2 text-xs leading-5 text-slate-600">{LENDER_AFFILIATION_NOTE}</p> : null}
+      {showNote ? <LenderLogoDisclaimer className="mt-2" /> : null}
     </div>
   )
 }

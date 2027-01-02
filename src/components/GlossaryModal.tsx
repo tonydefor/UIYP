@@ -5,6 +5,7 @@ import {
   type GlossaryCategory,
   type GlossaryTermId,
 } from '../lib/underwriting/glossary'
+import { LOGO_DISCLAIMER } from '../lib/underwriting/institutions'
 
 const FILTERS: (GlossaryCategory | 'all')[] = ['all', 'ratios', 'documents', 'products', 'lenders', 'costs_taxes', 'credit']
 
@@ -122,6 +123,9 @@ export function GlossaryModal({ open, focusId, onClose }: GlossaryModalProps) {
               })}
             </ul>
           )}
+          <p className="mt-3 text-xs leading-5 text-muted" data-testid="glossary-logo-disclaimer">
+            {LOGO_DISCLAIMER}
+          </p>
         </div>
       </div>
     </div>

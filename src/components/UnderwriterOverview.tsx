@@ -1,5 +1,6 @@
 import { formatCad, formatCadExact, formatPercent } from '../lib/underwriting/format'
-import { exampleTierForFits, lendersForTier } from '../lib/underwriting/lenderDirectory'
+import { exampleTierForFits } from '../lib/underwriting/lenderDirectory'
+import { LenderBadgeRow } from './LenderBadges'
 import { productLabel } from '../lib/underwriting/scenarios'
 import type { UnderwritingInput, UnderwritingReport } from '../lib/underwriting/types'
 import { caseReady } from '../lib/caseReady'
@@ -38,7 +39,6 @@ export function UnderwriterOverview({ input, report, sampleName, onPrint, onBack
     B: report.tiers.find((item) => item.tier === 'B')?.fit ?? 'not_applicable',
     C: report.tiers.find((item) => item.tier === 'C')?.fit ?? 'not_applicable',
   })
-  const lenders = tier ? lendersForTier(tier).slice(0, 3) : []
   const rate = 'contractAnnualRate' in input.product ? input.product.contractAnnualRate : input.product.contractRate
   const income = qualifyingIncomeCopy(report)
   const summary = ready
@@ -73,22 +73,10 @@ export function UnderwriterOverview({ input, report, sampleName, onPrint, onBack
             <section className="rounded-[16px] border border-[#cbd5e1] p-[18px]">
               <h3 className="text-[24px] font-semibold text-[#0f2d5c]">Lender options</h3>
               <p className="mt-1 text-[13px] text-[#475569]">Examples only. Not approvals or partnerships.</p>
-              {lenders.length === 0 ? (
-                <p className="mt-3 text-[13px] text-[#475569]">No example lenders are shown because no guideline tier is a close match yet.</p>
+              {tier ? (
+                <LenderBadgeRow tier={tier} />
               ) : (
-                <ul className="mt-3 divide-y divide-[#cbd5e1]">
-                  {lenders.map((lender) => (
-                    <li key={lender.id} className="flex items-center gap-2 py-2 text-[13px]">
-                      <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-[#f8fafc] px-1.5 text-[11px] font-bold text-[#0f2d5c]">
-                        {lender.monogram}
-                      </span>
-                      <span>
-                        <span className="block font-semibold text-[#0f2d5c]">{lender.name}</span>
-                        <span className="text-[#475569]">Example only</span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                <p className="mt-3 text-[13px] text-[#475569]">No example lenders are shown because no guideline tier is a close match yet.</p>
               )}
             </section>
             <section className="rounded-[16px] border border-[#cbd5e1] p-[18px]">
